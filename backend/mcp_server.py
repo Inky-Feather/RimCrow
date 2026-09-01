@@ -219,6 +219,10 @@ def _install_event_bridge() -> None:
     global _bridge_installed
     if not _bridge_installed:
         EventBus.set_browser_dispatcher(_event_dispatcher)
+        # EventBus.emit 只在 _frontend_ready=True 时派发事件到 dispatcher,
+        # 否则一律积压进 _pending_events(上限 100)。MCP 场景没有前端调用
+        # monitor_frontend_ready,这里模拟"前端就绪",让事件真正流入队列。
+        EventBus.mark_ready()
         _bridge_installed = True
 
 

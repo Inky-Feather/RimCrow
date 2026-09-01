@@ -232,3 +232,20 @@ def test_wait_event_consumes_unrelated_events():
 def test_wait_event_timeout():
     out = json.loads(mcp.wait_event("never-comes", timeout=0.1))
     assert out["status"] == "timeout"
+
+
+def test_event_bridge_forwards_emit_to_queue():
+    """事件桥安装后,EventBus.emit 的真实事件应流入 _event_queue。"""
+    from backend.utils.event_bus import EventBus
+
+    mcp._bridge_installed = False  # 强制重新安装
+    mcp._install_event_bridge()
+    try:
+        EventBus.emit("scan-complete", {"ok": True})
+        item = mcp._event_queue.get(timeout=1)
+        assert item["event"] == "scan-complete"
+        assert item["data"] == {"ok": True}
+    finally:
+        # 清理 EventBus 单例状态,避免污染其他测试
+        EventBus.set_window(None)
+        mcp._bridge_installed = False
