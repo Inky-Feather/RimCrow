@@ -113,6 +113,12 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "risk": "只读",
         "desc": "[只读] 获取模组设置概览。",
     },
+    {
+        "method": "groups_get",
+        "name": "get_groups",
+        "risk": "只读",
+        "desc": "[只读] 获取全部分组及其模组归属(含 group_id/name/color/sort_index/mod_ids)。",
+    },
     # ---- 写 ----
     {
         "method": "scan_mods",
@@ -145,6 +151,42 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "risk": "写",
         "desc": "[写] 更新某个模组的用户自定义数据(别名/标签/备注/颜色等),data_dict 为要合并写入的字段。",
     },
+    {
+        "method": "group_create",
+        "name": "create_group",
+        "risk": "写",
+        "desc": "[写] 创建模组分组,name 为分组名,color 为颜色(十六进制如 #FF0000)。",
+    },
+    {
+        "method": "group_update",
+        "name": "update_group",
+        "risk": "写",
+        "desc": "[写] 更新分组属性(重命名/改色/折叠),updates 可含 name/color/is_expanded 字段。",
+    },
+    {
+        "method": "group_add_mods",
+        "name": "add_mods_to_group",
+        "risk": "写",
+        "desc": "[写] 把模组 ID 列表加入指定分组(mod_ids 用 package_id)。",
+    },
+    {
+        "method": "group_remove_mods",
+        "name": "remove_mods_from_group",
+        "risk": "写",
+        "desc": "[写] 从指定分组移除模组 ID 列表(mod_ids 用 package_id)。",
+    },
+    {
+        "method": "group_content_reorder",
+        "name": "reorder_group_content",
+        "risk": "写",
+        "desc": "[写] 重排分组内模组的显示顺序,mod_id_list 为该分组完整的目标顺序。",
+    },
+    {
+        "method": "group_reorder",
+        "name": "reorder_groups",
+        "risk": "写",
+        "desc": "[写] 重排分组列表的显示顺序,group_id_list 为完整的目标顺序。",
+    },
     # ---- 高风险 ----
     {
         "method": "backup_file_save_as",
@@ -163,6 +205,12 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "[高风险] 切换当前游戏档案(profile),会影响后续所有操作的作用域,"
             "切换后请用 list_mods / get_load_order 重新读取状态。"
         ),
+    },
+    {
+        "method": "group_delete",
+        "name": "delete_group",
+        "risk": "高风险",
+        "desc": "[高风险] 删除指定分组(含其模组归属关系),不可恢复,请先 get_groups 确认 group_id。",
     },
 ]
 

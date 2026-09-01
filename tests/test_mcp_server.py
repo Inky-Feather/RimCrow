@@ -36,6 +36,30 @@ class FakeAPI:
     def mod_settings_get_overview(self):
         return {"status": "success", "data": {}}
 
+    def groups_get(self):
+        return {"status": "success", "data": []}
+
+    def group_create(self, name: str, color: str):
+        return {"status": "success", "data": {"group": {"group_id": "g1", "name": name, "color": color}}}
+
+    def group_delete(self, group_id: str):
+        return {"status": "success", "data": True}
+
+    def group_update(self, group_id: str, updates: dict):
+        return {"status": "success", "data": True}
+
+    def group_add_mods(self, group_id: str, mod_ids: list[str]):
+        return {"status": "success", "data": True}
+
+    def group_remove_mods(self, group_id: str, mod_ids: list[str]):
+        return {"status": "success", "data": True}
+
+    def group_content_reorder(self, group_id: str, mod_id_list: list[str]):
+        return {"status": "success", "data": True}
+
+    def group_reorder(self, group_id_list: list[str]):
+        return {"status": "success", "data": True}
+
     def scan_mods(
         self,
         specific_paths: list[str] | None = None,
@@ -165,6 +189,24 @@ def test_schema_optional_and_required_params():
 
     activate_schema = _input_schema(tools["activate_profile"])
     assert "pid" in activate_schema.get("required", [])
+
+
+def test_group_tools_registered_with_required_params():
+    """分组工具全部注册,且关键参数必填。"""
+    server = mcp.create_server(FakeAPI(), install_event_bridge=False)
+    tools = _tool_map(server)
+    for name in (
+        "get_groups", "create_group", "update_group", "add_mods_to_group",
+        "remove_mods_from_group", "reorder_group_content", "reorder_groups", "delete_group",
+    ):
+        assert name in tools, f"缺少分组工具: {name}"
+    create_schema = _input_schema(tools["create_group"])
+    assert "name" in create_schema.get("required", [])
+    assert "color" in create_schema.get("required", [])
+    delete_schema = _input_schema(tools["delete_group"])
+    assert "group_id" in delete_schema.get("required", [])
+    add_schema = _input_schema(tools["add_mods_to_group"])
+    assert "mod_ids" in add_schema.get("required", [])
 
 
 def test_wrapper_keeps_original_signature():

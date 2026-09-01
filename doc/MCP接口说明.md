@@ -47,7 +47,7 @@ cd C:\工作区\rimcrow
 
 ## 工具清单
 
-共 14 个工具,按风险分级:
+共 22 个工具,按风险分级:
 
 ### 只读
 
@@ -60,6 +60,7 @@ cd C:\工作区\rimcrow
 | `list_profiles` | 无 | 游戏档案列表 |
 | `read_logs` | `log_type, filename, page?, page_size?, profile_scope?` | 系统日志分页读取(JSONL) |
 | `get_settings_overview` | 无 | 模组设置概览 |
+| `get_groups` | 无 | 全部分组及其模组归属(group_id/name/color/mod_ids) |
 | `wait_event` | `event_name, timeout?` | 等待后端事件(如 `scan-complete`),超时返回 timeout |
 
 ### 写(修改应用状态)
@@ -67,9 +68,15 @@ cd C:\工作区\rimcrow
 | 工具 | 参数 | 说明 |
 |------|------|------|
 | `scan_mods` | `specific_paths?, forced_update?, size_check_override?, size_check_paths?` | 后台扫描模组,**立即返回已启动**;完成后用 `wait_event("scan-complete")` 或轮询 `list_mods` |
-| `sort_mods` | `active_ids` | 自动排序,返回 sorted_ids / warnings |
+| `sort_mods` | `active_ids` | 自动排序,返回 sorted_ids / warnings(试算不落盘) |
 | `save_load_order` | `active_ids, is_dirty?, base_version_token?` | 保存激活列表到 ModsConfig.xml(带磁盘冲突保护) |
 | `update_mod_data` | `package_id, data_dict` | 更新模组自定义数据(别名/标签/备注/颜色) |
+| `create_group` | `name, color` | 创建分组(color 为十六进制如 `#FF0000`) |
+| `update_group` | `group_id, updates` | 更新分组属性(重命名/改色/折叠,updates 含 name/color/is_expanded) |
+| `add_mods_to_group` | `group_id, mod_ids` | 把模组(package_id)加入分组 |
+| `remove_mods_from_group` | `group_id, mod_ids` | 从分组移除模组 |
+| `reorder_group_content` | `group_id, mod_id_list` | 重排分组内模组顺序 |
+| `reorder_groups` | `group_id_list` | 重排分组列表顺序 |
 
 ### 高风险(影响磁盘或作用域)
 
@@ -77,6 +84,7 @@ cd C:\工作区\rimcrow
 |------|------|------|
 | `create_backup` | `path, target_dir, profile_id?` | 备份加载顺序为文件到指定目录,会写磁盘 |
 | `activate_profile` | `pid` | 切换游戏档案,影响后续所有操作作用域 |
+| `delete_group` | `group_id` | 删除分组(含模组归属关系),不可恢复 |
 
 ---
 
