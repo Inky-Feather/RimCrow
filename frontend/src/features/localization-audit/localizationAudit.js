@@ -1,4 +1,5 @@
-const CATEGORY_FILTERS = new Set(['builtin_zh', 'covered_by_pack', 'localization_pack', 'missing_zh'])
+const CATEGORY_FILTERS = new Set(['builtin_zh', 'covered_by_pack', 'localization_pack', 'missing_zh', 'no_l10n'])
+const CONFIDENCE_RANK = { high: 0, medium: 1, low: 2 }
 
 export const filterAuditItems = (items, { filter = 'all', query = '', showDisabled = false } = {}) => {
   const keyword = String(query || '').trim().toLowerCase()
@@ -20,6 +21,38 @@ export const filterAuditItems = (items, { filter = 'all', query = '', showDisabl
       .toLowerCase()
       .includes(keyword)
   })
+}
+
+const bestCandidateRank = (item) => {
+  const candidates = item?.candidates || []
+  if (!candidates.length) return 3
+  return Math.min(...candidates.map(candidate => CONFIDENCE_RANK[candidate?.confidence] ?? 2))
+}
+
+const bestCandidateScore = (item) => {
+  const candidates = item?.candidates || []
+  if (!candidates.length) return 0
+  return Math.max(...candidates.map(candidate => Number(candidate?.score) || 0))
+}
+
+// 查询完成后排序：有候选的模组排在最前（高置信度优先，其次分数），其余保持原有顺序。
+export const sortAuditItems = (items) => {
+  const list = Array.isArray(items) ? items : []
+  return list
+    .map((item, index) => ({ item, index }))
+    .sort((left, right) => {
+      const hasLeft = (left.item?.candidates || []).length > 0 ? 0 : 1
+      const hasRight = (right.item?.candidates || []).length > 0 ? 0 : 1
+      if (hasLeft !== hasRight) return hasLeft - hasRight
+      if (hasLeft === 0) {
+        const rankDiff = bestCandidateRank(left.item) - bestCandidateRank(right.item)
+        if (rankDiff !== 0) return rankDiff
+        const scoreDiff = bestCandidateScore(right.item) - bestCandidateScore(left.item)
+        if (scoreDiff !== 0) return scoreDiff
+      }
+      return left.index - right.index
+    })
+    .map(entry => entry.item)
 }
 
 export const getEnablePackTargets = (item) => {

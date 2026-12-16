@@ -22,7 +22,7 @@
       </header>
 
       <!-- 统计卡片（点击筛选） -->
-      <div class="grid shrink-0 grid-cols-4 gap-2 px-6 py-3 xl:grid-cols-8">
+      <div class="grid shrink-0 grid-cols-4 gap-2 px-6 py-3 xl:grid-cols-9">
         <button v-for="card in cards" :key="card.key" @click="selectCard(card.key)"
           class="rounded-xl border px-3 py-2 text-left transition-all"
           :class="activeFilter === card.key ? 'border-accent-highlight/50 bg-accent-highlight/10' : 'border-border-base/8 bg-bg-surface/60 hover:border-border-base/20'">
@@ -158,7 +158,7 @@ import { useModStore } from '../mod/stores/modStore'
 import { useConfirmStore } from '../../shared/components/modal/confirmStore'
 import { checkResult, showUserErrorToast, toast } from '../../shared/lib/common'
 import { t } from '../../shared/i18n.js'
-import { canEnablePack, filterAuditItems, getEnablePackTargets } from './localizationAudit.js'
+import { canEnablePack, filterAuditItems, getEnablePackTargets, sortAuditItems } from './localizationAudit.js'
 
 const appStore = useAppStore()
 const modStore = useModStore()
@@ -183,7 +183,7 @@ const options = reactive({
 
 const summary = computed(() => audit.value?.summary || {})
 const listSeparator = computed(() => String(appStore.settings?.language || '').toLowerCase().startsWith('en') ? ', ' : '、')
-const helpText = computed(() => t('dialog.localization_audit.help', '基于当前环境的模组扫描结果做只读体检：识别自带简体中文、已装汉化包、仅繁中、疑似部分汉化与缺失汉化的模组，并可查询工坊候选汉化包、订阅候选或一键启用已安装未启用的汉化包。\n宽松判定开关只取消对应的问题提示，不改变模组状态，仅对本次体检生效。\n汉化包与原模组的关联优先使用依赖与归属推断，其次按名称或包 ID 包含关系兜底；多个启用汉化包并存时，最后加载的生效。'))
+const helpText = computed(() => t('dialog.localization_audit.help', '基于当前环境的模组扫描结果做只读体检：识别自带简体中文、已装汉化包、仅繁中、疑似部分汉化与缺失汉化的模组，并可查询工坊候选汉化包、订阅候选或一键启用已安装未启用的汉化包。\n没有语言文件的纯代码/贴图/补丁模组归为「无需汉化」，不参与缺失汉化统计与工坊候选查询。\n宽松判定开关只取消对应的问题提示，不改变模组状态，仅对本次体检生效。\n汉化包与原模组的关联优先使用依赖与归属推断，其次按名称或包 ID 包含关系兜底；多个启用汉化包并存时，最后加载的生效。'))
 const gameInfoText = computed(() => {
   const data = audit.value
   if (!data) return ''
@@ -200,13 +200,14 @@ const cards = computed(() => [
   { key: 'covered_by_pack', label: t('dialog.localization_audit.category.covered_by_pack', '已装汉化包'), value: summary.value.covered_by_pack || 0, tone: 'text-accent-primary' },
   { key: 'localization_pack', label: t('dialog.localization_audit.category.localization_pack', '汉化包'), value: summary.value.localization_pack || 0, tone: 'text-accent-special' },
   { key: 'missing_zh', label: t('dialog.localization_audit.category.missing_zh', '缺失汉化'), value: summary.value.missing_zh || 0, tone: 'text-accent-warning' },
+  { key: 'no_l10n', label: t('dialog.localization_audit.category.no_l10n', '无需汉化'), value: summary.value.no_l10n || 0, tone: 'text-text-dim' },
   { key: 'has_candidates', label: t('dialog.localization_audit.card.has_candidates', '工坊有候选'), value: summary.value.has_candidates || 0, tone: 'text-accent-secondary' },
   { key: 'with_problems', label: t('dialog.localization_audit.card.with_problems', '待处理'), value: summary.value.with_problems || 0, tone: 'text-accent-danger' },
   { key: 'disabled', label: t('dialog.localization_audit.card.disabled', '已禁用'), value: summary.value.disabled || 0, tone: 'text-text-dim' },
 ])
 
 const missingActiveItems = computed(() => (audit.value?.items || []).filter(item => (
-  item.category === 'missing_zh' && item.active && !item.disabled
+  item.category === 'missing_zh' && item.active && !item.disabled && item.needs_localization !== false
 )))
 
 const filteredItems = computed(() => filterAuditItems(audit.value?.items || [], {
@@ -221,6 +222,7 @@ const categoryLabel = (category) => {
   if (category === 'covered_by_pack') return t('dialog.localization_audit.category.covered_by_pack', '已装汉化包')
   if (category === 'localization_pack') return t('dialog.localization_audit.category.localization_pack', '汉化包')
   if (category === 'missing_zh') return t('dialog.localization_audit.category.missing_zh', '缺失汉化')
+  if (category === 'no_l10n') return t('dialog.localization_audit.category.no_l10n', '无需汉化')
   return category || ''
 }
 const categoryBadgeClass = (category) => {
@@ -229,6 +231,7 @@ const categoryBadgeClass = (category) => {
   if (category === 'covered_by_pack') return 'bg-accent-primary/15 text-accent-primary'
   if (category === 'localization_pack') return 'bg-accent-special/15 text-accent-special'
   if (category === 'missing_zh') return 'bg-accent-warning/15 text-accent-warning'
+  if (category === 'no_l10n') return 'bg-bg-overlay/10 text-text-dim'
   return 'bg-bg-overlay/10 text-text-dim'
 }
 const confidenceLabel = (confidence) => {
@@ -290,6 +293,7 @@ const displayNote = (item) => {
     }
     return t('dialog.localization_audit.note.pack_disabled', '汉化包已安装但未启用：{packs}', { packs: joinNames(packs.map(pack => pack.name), 2) })
   }
+  if (category === 'no_l10n') return t('dialog.localization_audit.note.no_l10n', '未发现语言文件 · 无需汉化')
   return t('dialog.localization_audit.note.missing', '缺失简体中文')
 }
 
@@ -344,7 +348,8 @@ const loadAudit = async ({ silent = false } = {}) => {
   try {
     const res = await window.pywebview.api.localization_audit({ ...options })
     if (checkResult(res, t('check.localization_audit.load', '汉化体检'), false, { silent })) {
-      audit.value = res.data || null
+      const data = res.data || null
+      audit.value = data ? { ...data, items: sortAuditItems(data.items || []) } : null
       if (!audit.value?.items?.some(item => (item.candidates || []).length)) lastQueryMessage.value = ''
     }
   } catch (e) {
@@ -377,7 +382,10 @@ const queryCandidates = async () => {
       const entry = results[item.package_id]
       if (entry && Array.isArray(entry.candidates) && entry.candidates.length) item.candidates = entry.candidates
     })
-    if (audit.value && data.summary) audit.value.summary = data.summary
+    if (audit.value) {
+      audit.value.items = sortAuditItems(items)
+      if (data.summary) audit.value.summary = data.summary
+    }
     const entries = Object.values(results)
     const found = entries.filter(entry => (entry.candidates || []).length).length
     const errors = entries.filter(entry => entry.error).length
