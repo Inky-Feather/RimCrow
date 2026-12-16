@@ -8,6 +8,7 @@ from .audit import (
     CATEGORY_COVERED_BY_PACK,
     CATEGORY_LOCALIZATION_PACK,
     CATEGORY_MISSING_ZH,
+    CATEGORY_NO_L10N,
     CATEGORY_OFFICIAL,
     format_problem_zh,
 )
@@ -18,6 +19,7 @@ CATEGORY_LABELS = {
     CATEGORY_COVERED_BY_PACK: "已装汉化包",
     CATEGORY_LOCALIZATION_PACK: "汉化包",
     CATEGORY_MISSING_ZH: "缺失汉化",
+    CATEGORY_NO_L10N: "无需汉化",
 }
 
 CONFIDENCE_LABELS = {"high": "高", "medium": "中", "low": "低"}
@@ -115,6 +117,7 @@ def build_markdown(result: dict[str, Any]) -> str:
     lines.append(f"| 已装汉化包覆盖 | {summary.get('covered_by_pack', 0)} |")
     lines.append(f"| 汉化包（自身） | {summary.get('localization_pack', 0)} |")
     lines.append(f"| 缺失简体中文 | {summary.get('missing_zh', 0)} |")
+    lines.append(f"| 无需汉化（无语言文件） | {summary.get('no_l10n', 0)} |")
     lines.append(f"| 有待处理问题 | {summary.get('with_problems', 0)} |")
     lines.append("")
 
@@ -185,6 +188,7 @@ def build_markdown(result: dict[str, Any]) -> str:
     lines.append("")
     lines.append("- 候选汉化包是工坊搜索后的相关度排序结果，不保证就是你要的那个；订阅前请打开工坊页面确认。")
     lines.append("- 「自带中文」只代表存在简体中文语言文件，不代表翻译 100% 完整。")
+    lines.append("- 「无需汉化」指模组没有语言文件（纯代码/贴图/补丁），不参与缺失汉化统计与工坊候选查询。")
     lines.append("- 汉化包与原模组的关联优先看依赖声明，其次按名称 / 包 ID 包含关系兜底。")
     lines.append("")
     return "\n".join(lines)
