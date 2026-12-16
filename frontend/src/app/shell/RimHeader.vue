@@ -35,6 +35,11 @@
         class="p-2 rounded-full hover:bg-glow text-text-dim hover:text-text-main transition bg-transparent">
         <Images class="size-6" />
       </button>
+      <!-- 汉化体检入口 -->
+      <button data-tour="localization-audit-entry" @click="appStore.toggleUiState('showLocalizationAuditModal')" v-tooltip="t('tooltip.header.localization_audit', '模组汉化体检')"
+        class="p-2 rounded-full hover:bg-glow text-text-dim hover:text-text-main transition bg-transparent">
+        <Languages class="size-6" />
+      </button>
       <!-- 文件搜索 -->
       <button data-tour="file-search-entry" @click="appStore.toggleUiState('showFileSearchWorkbench')" v-tooltip="t('tooltip.header.file_search', '文件内容搜索')"
         class="p-2 rounded-full hover:bg-glow text-text-dim hover:text-text-main transition bg-transparent">
@@ -143,7 +148,7 @@ import { computed, ref, useAttrs } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import { useAiStore } from '../../features/ai/aiStore.js'
 import ProfileSwitcher from '../../features/profiles/ProfileSwitcher.vue';
-import { BotMessageSquare, ClipboardList, FileSearch2, FileSliders, BrushCleaning, Images, LoaderCircle } from 'lucide-vue-next';
+import { BotMessageSquare, ClipboardList, FileSearch2, FileSliders, BrushCleaning, Images, Languages, LoaderCircle } from 'lucide-vue-next';
 import { IconSelfOriginal } from '../../shared/lib/constants'
 import { useProfileStore } from '../../features/profiles/profileStore.js';
 import { useOrderStore } from '../../features/load-order/orderStore.js';

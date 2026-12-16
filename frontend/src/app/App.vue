@@ -249,6 +249,9 @@
     <!-- 贴图优化功能面板 -->
     <TextureOptModal v-if="appStore.uiState.showTextureOptModal" />
 
+    <!-- 模组汉化体检面板 -->
+    <LocalizationAuditModal v-if="appStore.uiState.showLocalizationAuditModal" />
+
     <!-- 模组配置弹窗 -->
     <ModSettingsManagerModal v-if="appStore.uiState.showModSettingsManager"
       :visible="appStore.uiState.showModSettingsManager"
@@ -374,6 +377,7 @@ const WorkspaceOverlay = defineAsyncComponent(() => import('../features/workspac
 const StartupInventoryChangesModal = defineAsyncComponent(() => import('../features/workspace/components/StartupInventoryChangesModal.vue'))
 const UpdateModal = defineAsyncComponent(() => import('../features/dialogs/UpdateModal.vue'))
 const TextureOptModal = defineAsyncComponent(() => import('../features/texture-opt/TextureOptModal.vue'))
+const LocalizationAuditModal = defineAsyncComponent(() => import('../features/localization-audit/LocalizationAuditModal.vue'))
 const ModSettingsManagerModal = defineAsyncComponent(() => import('../features/mod/ModSettingsManagerModal.vue'))
 const ModResidueCleanupModal = defineAsyncComponent(() => import('../features/mod-residue/ModResidueCleanupModal.vue'))
 const SupplementSelectionDialog = defineAsyncComponent(() => import('../features/supplement/SupplementSelectionDialog.vue'))

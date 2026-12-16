@@ -65,6 +65,7 @@ export const useAppStore = defineStore('app', () => {
     showAIDefinitionManager: false,    // 是否显示 AI 定义管理器
     showWorkspace: false,        // 是否显示工坊更新管理中心
     showTextureOptModal: false,  // 是否显示贴图优化弹窗
+    showLocalizationAuditModal: false, // 是否显示模组汉化体检弹窗
     showModSettingsManager: false, // 是否显示模组配置弹窗
     showModResidueCleanup: false, // 是否显示卸载残留清理弹窗
     showFileSearchWorkbench: false, // 是否显示文件内容搜索工作台
