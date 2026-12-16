@@ -8,6 +8,7 @@ from backend.localization.audit import (
     CATEGORY_COVERED_BY_PACK,
     CATEGORY_LOCALIZATION_PACK,
     CATEGORY_MISSING_ZH,
+    CATEGORY_NO_L10N,
     CATEGORY_OFFICIAL,
     PROBLEM_MULTI_PACK,
     PROBLEM_PACK_DISABLED,
@@ -58,14 +59,57 @@ class TestLanguageScan(unittest.TestCase):
             mod_dir = Path(tmp) / "Mod"
             _write_language_dir(mod_dir, "ChineseSimplified (简体中文)", {"Keyed.xml": 3, "Defs.xml": 2})
             _write_language_dir(mod_dir, "English", {"Keyed.xml": 10})
-            (mod_dir / "Languages" / "ChineseTraditional (繁體中文)").mkdir(parents=True)
+            _write_language_dir(mod_dir, "ChineseTraditional (繁體中文)", {"Keyed.xml": 1})
             scan = scan_languages(mod_dir)
             self.assertTrue(scan.has_zh)
             self.assertTrue(scan.has_traditional)
             self.assertTrue(scan.has_english)
+            self.assertTrue(scan.has_language_files)
             self.assertEqual(scan.zh_files, 2)
             self.assertEqual(scan.zh_entries, 5)
             self.assertEqual(scan.en_entries, 10)
+
+    def test_empty_language_folders_do_not_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod_dir = Path(tmp) / "Mod"
+            (mod_dir / "Languages" / "ChineseTraditional").mkdir(parents=True)
+            scan = scan_languages(mod_dir)
+            self.assertFalse(scan.has_traditional)
+            self.assertFalse(scan.has_language_files)
+
+    def test_version_subfolder_languages_are_scanned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod_dir = Path(tmp) / "Mod"
+            _write_language_dir(mod_dir / "1.7", "ChineseSimplified", {"Keyed.xml": 2})
+            _write_language_dir(mod_dir / "1.6", "English", {"Keyed.xml": 9})
+            scan = scan_languages(mod_dir, "1.7.5028 rev893")
+            self.assertTrue(scan.has_zh)
+            self.assertEqual(scan.zh_entries, 2)
+            self.assertFalse(scan.has_english)
+            self.assertEqual(scan.en_entries, 0)
+            self.assertTrue(scan.has_language_files)
+
+    def test_loadfolders_selects_version_block_and_conditions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod_dir = Path(tmp) / "Mod"
+            _write_language_dir(mod_dir, "English", {"Keyed.xml": 5})
+            _write_language_dir(mod_dir / "1.7", "ChineseSimplified", {"Keyed.xml": 2})
+            _write_language_dir(mod_dir / "1.6", "ChineseSimplified", {"Keyed.xml": 9})
+            _write_language_dir(mod_dir / "1.7" / "Optional", "ChineseSimplified", {"Keyed.xml": 4})
+            (mod_dir / "LoadFolders.xml").write_text(
+                "<loadFolders>"
+                "<v1.6><li>/</li><li>1.6</li></v1.6>"
+                "<v1.7><li>/</li><li>1.7</li>"
+                "<li IfModActive=\"some.optional.mod\">1.7/Optional</li></v1.7>"
+                "</loadFolders>",
+                encoding="utf-8",
+            )
+            without_optional = scan_languages(mod_dir, "1.7.5028 rev893", ["ludeon.rimworld"])
+            self.assertTrue(without_optional.has_english)
+            self.assertTrue(without_optional.has_zh)
+            self.assertEqual(without_optional.zh_entries, 2)
+            with_optional = scan_languages(mod_dir, "1.7.5028 rev893", ["ludeon.rimworld", "some.optional.mod"])
+            self.assertEqual(with_optional.zh_entries, 6)
 
     def test_tar_language_pack_marks_packaged(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -197,6 +241,62 @@ class TestAuditClassification(unittest.TestCase):
         result = audit_mods(mods, active_ids=["author.a"], disabled_mods=disabled)
         self.assertEqual(len(result["items"]), 1)
         self.assertEqual(result["items"][0]["category"], CATEGORY_BUILTIN_ZH)
+
+    def test_no_l10n_category_for_mods_without_language_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod_dir = Path(tmp) / "FSharpCore"
+            (mod_dir / "About").mkdir(parents=True)
+            (mod_dir / "Assemblies").mkdir(parents=True)
+            result = audit_mods(
+                [
+                    {"package_id": "latta.fsharp.core", "name": "FSharp.Core", "path": str(mod_dir)},
+                    {"package_id": "author.big", "name": "Big Mod", "supported_languages": ["en"]},
+                ],
+                active_ids=["latta.fsharp.core", "author.big"],
+            )
+            by_id = {item["package_id"]: item for item in result["items"]}
+            library = by_id["latta.fsharp.core"]
+            self.assertEqual(library["category"], CATEGORY_NO_L10N)
+            self.assertFalse(library["needs_localization"])
+            self.assertFalse(library["has_language_files"])
+            self.assertIn("无需汉化", library["note"])
+            self.assertEqual([item["package_id"] for item in missing_items(result)], ["author.big"])
+            self.assertEqual(result["summary"]["no_l10n"], 1)
+            self.assertEqual(result["summary"]["missing_zh"], 1)
+
+    def test_missing_mod_directory_is_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_path = str(Path(tmp) / "NotInstalled")
+            result = audit_mods(
+                [
+                    {"package_id": "author.gone", "name": "Gone Mod", "path": missing_path, "supported_languages": ["en"]},
+                    {"package_id": "author.big", "name": "Big Mod", "supported_languages": ["en"]},
+                ],
+                active_ids=["author.gone", "author.big"],
+            )
+            self.assertEqual([item["package_id"] for item in result["items"]], ["author.big"])
+
+    def test_language_pack_not_linked_to_library_without_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            library_dir = Path(tmp) / "Harmony"
+            (library_dir / "About").mkdir(parents=True)
+            mods = [
+                {"package_id": "brrainz.harmony", "name": "Harmony", "path": str(library_dir)},
+                {"package_id": "author.big", "name": "Big Mod", "supported_languages": ["en"]},
+                {
+                    "package_id": "author.pack",
+                    "name": "Big Mod 汉化",
+                    "is_language_pack": True,
+                    "supported_languages": ["zh-CN"],
+                    "rules": {"dependencies": [{"package_id": "brrainz.harmony"}, {"package_id": "author.big"}]},
+                },
+            ]
+            result = audit_mods(mods, active_ids=["brrainz.harmony", "author.big", "author.pack"])
+            by_id = {item["package_id"]: item for item in result["items"]}
+            self.assertEqual(by_id["brrainz.harmony"]["category"], CATEGORY_NO_L10N)
+            self.assertEqual(by_id["brrainz.harmony"]["packs"], [])
+            self.assertEqual([t["package_id"] for t in by_id["author.pack"]["targets"]], ["author.big"])
+            self.assertEqual(by_id["author.big"]["category"], CATEGORY_COVERED_BY_PACK)
 
 
 class TestAuditProblems(unittest.TestCase):

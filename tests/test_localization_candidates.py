@@ -4,6 +4,7 @@ from backend.localization.candidates import (
     build_queries,
     candidate_confidence,
     clean_name,
+    is_queryable_name,
     normalize_candidate,
     query_candidates_for_items,
     rank_candidates,
@@ -47,12 +48,40 @@ class TestScoring(unittest.TestCase):
         self.assertEqual(candidate_confidence("Big Mod", item), "high")
 
     def test_partial_token_match_is_medium_or_low(self):
-        item = _item("101", "Traits Expanded 汉化", "中文", 50)
-        self.assertEqual(candidate_confidence("[KV] More Traits", item), "medium")
-        self.assertGreater(score_candidate("[KV] More Traits", "", item), 0)
-        other = _item("102", "Some Tweaks 汉化", "中文", 50)
+        # 只命中一个词不算匹配：Traits Expanded 不是 More Traits 的汉化
+        other = _item("101", "Traits Expanded 汉化", "中文", 50)
         self.assertEqual(candidate_confidence("[KV] More Traits", other), "low")
         self.assertLessEqual(score_candidate("[KV] More Traits", "", other), 0)
+        # 所有有效词都出现在标题中才作为中置信度候选
+        expanded = _item("102", "More Expanded Traits 汉化", "中文", 50)
+        self.assertEqual(candidate_confidence("[KV] More Traits", expanded), "medium")
+        self.assertGreater(score_candidate("[KV] More Traits", "", expanded), 0)
+
+    def test_generic_token_does_not_match_unrelated_mod(self):
+        # 复现错误候选：FSharp.Core 的 core 不能命中 "A Rim Reborn - Core ... 汉化"
+        wrong = _item("2059725183", "A Rim Reborn - Core 最终幻想14 重生之境 汉化", "最终幻想14 重生之境 汉化", 500)
+        self.assertLessEqual(score_candidate("FSharp.Core", "", wrong), 0)
+        self.assertEqual(candidate_confidence("FSharp.Core", wrong), "low")
+        self.assertLessEqual(score_candidate("Big Mod", "", _item("103", "Big Modification 汉化", "中文", 50)), 0)
+        self.assertFalse(is_queryable_name("Core"))
+        self.assertTrue(is_queryable_name("FSharp.Core"))
+
+    def test_primary_name_match_handles_subtitles(self):
+        item = _item("104", "RimFridge 汉化", "中文", 200)
+        self.assertEqual(candidate_confidence("RimFridge: Now with Shelves!", item), "medium")
+        self.assertGreater(score_candidate("RimFridge: Now with Shelves!", "", item), 0)
+        # 主名称不匹配时仍然拒绝
+        unrelated = _item("105", "Dubs Mint Menus 汉化", "中文", 200)
+        self.assertLessEqual(score_candidate("RimFridge: Now with Shelves!", "", unrelated), 0)
+
+    def test_rank_candidates_orders_by_confidence_before_score(self):
+        items = [
+            _item("1", "Big Expansion Mod 汉化", "Big Mod 中文", 99999),  # 全部词命中但非连续 → 中
+            _item("2", "Big Mod 汉化", "Big Mod 中文", 1),  # 完整名称 → 高
+        ]
+        ranked = rank_candidates("Big Mod", "", items, max_count=3)
+        self.assertEqual([entry["workshop_id"] for entry in ranked], ["2", "1"])
+        self.assertEqual([entry["confidence"] for entry in ranked], ["high", "medium"])
 
     def test_rank_candidates_orders_and_excludes(self):
         items = [
@@ -112,6 +141,24 @@ class TestQueryCandidates(unittest.TestCase):
             raise AssertionError("should not be called")
 
         self.assertEqual(query_candidates_for_items([], search_fn), {})
+
+    def test_query_skips_mods_that_do_not_need_localization(self):
+        calls: list[str] = []
+
+        def search_fn(query: str, limit: int) -> list[dict]:
+            calls.append(query)
+            return [_item("2", "Big Mod 中文汉化", "Big Mod 中文", 300)]
+
+        items = [
+            {"package_id": "author.big", "name": "Big Mod", "category": "missing_zh", "active": True, "disabled": False, "needs_localization": True},
+            {"package_id": "latta.fsharp.core", "name": "FSharp.Core", "category": "no_l10n", "active": True, "disabled": False, "needs_localization": False},
+            {"package_id": "author.legacy", "name": "Legacy Mod", "category": "missing_zh", "active": True, "disabled": False, "needs_localization": False},
+            {"package_id": "author.generic", "name": "Core", "category": "missing_zh", "active": True, "disabled": False, "needs_localization": True},
+        ]
+        results = query_candidates_for_items(items, search_fn)
+        self.assertEqual(list(results.keys()), ["author.big"])
+        self.assertEqual(calls, ["Big Mod 汉化"])
+        self.assertEqual([entry["workshop_id"] for entry in results["author.big"]["candidates"]], ["2"])
 
 
 if __name__ == "__main__":

@@ -153,6 +153,33 @@ class TestLocalizationApi(unittest.TestCase):
         self.assertEqual(seen["query"], "Big Mod 汉化")
         self.assertEqual(seen["filters"], {"skip_author_profiles": True})
 
+    def test_query_candidates_skips_mods_without_language_files(self):
+        no_text_dir = self.temp_root / "FSharpCore"
+        (no_text_dir / "About").mkdir(parents=True)
+        mods = [
+            {"package_id": "latta.fsharp.core", "name": "FSharp.Core", "path": str(no_text_dir)},
+            {"package_id": "author.mod", "name": "Big Mod", "supported_languages": ["en"]},
+        ]
+        calls = []
+
+        def fake_search(query, page=1, page_size=100, filters=None):
+            calls.append(query)
+            return {"items": [{"workshop_id": "555", "title": "Big Mod 汉化", "short_description": "中文", "stats": {"subscriptions": 10}}]}
+
+        self.load_order.active_mods = ["ludeon.rimworld", "latta.fsharp.core", "author.mod"]
+        p1, p2 = self._patch_mods(mods)
+        with p1, p2, patch.object(api_module.SteamWebAPI, "_get_steam_web_api_key", return_value=""), \
+                patch.object(api_module.ExtDAO, "search_workshop", side_effect=fake_search):
+            audit_res = self.api.localization_audit({})
+            res = self.api.localization_query_candidates(None, {})
+        by_id = {item["package_id"]: item for item in audit_res["data"]["items"]}
+        self.assertEqual(by_id["latta.fsharp.core"]["category"], "no_l10n")
+        self.assertEqual(by_id["latta.fsharp.core"]["needs_localization"], False)
+        self.assertEqual(audit_res["data"]["summary"]["no_l10n"], 1)
+        self.assertEqual(audit_res["data"]["summary"]["missing_zh"], 1)
+        self.assertEqual(list(res["data"]["results"].keys()), ["author.mod"])
+        self.assertEqual(calls, ["Big Mod 汉化"])
+
     def test_export_report_writes_markdown_and_json(self):
         mods = [{"package_id": "author.mod", "name": "Big Mod", "supported_languages": ["en"]}]
         p1, p2 = self._patch_mods(mods)

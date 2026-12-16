@@ -88,6 +88,7 @@ class TestReport(unittest.TestCase):
         self.assertIn("游戏版本：1.7.5028 rev893（主版本 1.7）", text)
         self.assertIn("宽松判定：全部关闭", text)
         self.assertIn("## 汇总", text)
+        self.assertIn("| 无需汉化（无语言文件） |", text)
         self.assertIn("## 推荐订阅（置信度 高 / 中）", text)
         self.assertIn("Missing Mod 汉化", text)
         self.assertIn("## 低置信度候选（需人工确认）", text)
