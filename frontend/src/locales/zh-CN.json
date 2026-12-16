@@ -748,6 +748,19 @@
       "manager_not_initialized": "加载顺序管理器未初始化",
       "saved_with_backup_error": "排序文件已保存，但自动备份未完成。"
     },
+    "localization": {
+      "audit_failed": "汉化体检失败。请确认当前环境已正确扫描模组后重试。",
+      "candidates_queried": "工坊候选查询完成",
+      "context_unhealthy": "当前环境未就绪，无法执行汉化体检",
+      "enable_no_targets": "未指定要启用的汉化包",
+      "enable_packs_failed": "启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。",
+      "export_failed": "导出汉化体检报告失败。请检查目标目录权限后重试。",
+      "no_query_targets": "没有需要查询工坊候选的缺失汉化模组",
+      "packs_already_enabled": "所选汉化包已在启用列表中",
+      "packs_enabled": "已启用汉化包并保存加载顺序",
+      "query_candidates_failed": "查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。",
+      "report_exported": "汉化体检报告已导出"
+    },
     "log": {
       "file_not_found": "找不到日志文件",
       "filename_required": "缺少文件名",
@@ -1217,6 +1230,14 @@
       "save_backup_as": "另存备份",
       "save_inactive_order": "保存停用列表顺序",
       "save_mod_order": "保存Mod加载顺序"
+    },
+    "localization_audit": {
+      "enable_pack": "启用汉化包",
+      "export_report": "导出汉化体检报告",
+      "load": "汉化体检",
+      "open_workshop": "打开工坊页面",
+      "query_candidates": "查询工坊候选",
+      "subscribe": "订阅汉化包"
     },
     "log_panel": {
       "global_scan": "全局扫描",
@@ -2076,6 +2097,84 @@
         "copy_failed_message": "自动复制失败，请手动复制下面的分享码。",
         "generated_title": "分享码已生成"
       }
+    },
+    "localization_audit": {
+      "badge": {
+        "disabled": "已禁用",
+        "not_enabled": "未启用",
+        "outdated_allowed": "过时汉化（已允许）"
+      },
+      "card": {
+        "all": "生效模组",
+        "disabled": "已禁用",
+        "has_candidates": "工坊有候选",
+        "with_problems": "待处理"
+      },
+      "category": {
+        "builtin_zh": "自带中文",
+        "covered_by_pack": "已装汉化包",
+        "localization_pack": "汉化包",
+        "missing_zh": "缺失汉化",
+        "official": "官方"
+      },
+      "confidence": {
+        "high": "高",
+        "low": "低",
+        "medium": "中"
+      },
+      "confirm_enable_message": "将把「{names}」插入当前启用列表并保存到 ModsConfig.xml。是否继续？",
+      "confirm_enable_title": "启用汉化包",
+      "empty": "没有符合条件的模组。",
+      "enable_pack": "启用汉化包",
+      "export_json": "导出 JSON",
+      "export_markdown": "导出 Markdown",
+      "game_info": "游戏版本：{version}（主版本 {major}）· 生效模组 {total} 个",
+      "help": "基于当前环境的模组扫描结果做只读体检：识别自带简体中文、已装汉化包、仅繁中、疑似部分汉化与缺失汉化的模组，并可查询工坊候选汉化包、订阅候选或一键启用已安装未启用的汉化包。\n宽松判定开关只取消对应的问题提示，不改变模组状态，仅对本次体检生效。\n汉化包与原模组的关联优先使用依赖与归属推断，其次按名称或包 ID 包含关系兜底；多个启用汉化包并存时，最后加载的生效。",
+      "include_disabled": "含已禁用",
+      "join_more": "{names} 等 {count} 个",
+      "list_count": "共 {count} 个模组",
+      "loading": "正在体检…",
+      "note": {
+        "builtin_base": "内置简体中文 · {files} 个文件 · 条目 {entries}",
+        "builtin_ratio": "英文语言包 {en_entries} 条（{percent}%）",
+        "covered": "汉化来自：{name}（生效）",
+        "missing": "缺失简体中文",
+        "more_disabled": "{count} 个已安装未启用",
+        "more_enabled": "另有 {count} 个启用",
+        "official": "官方内容 · 内置简体中文",
+        "pack_disabled": "汉化包已安装但未启用：{packs}",
+        "pack_targets": "语言包 → {targets}",
+        "pack_unmatched": "语言包 · 未匹配到原模组",
+        "traditional": "另有繁中"
+      },
+      "open_workshop": "打开工坊",
+      "option": {
+        "allow_outdated": "允许过时汉化",
+        "allow_outdated_desc": "版本标注低于当前游戏主版本的汉化包不再提示版本不匹配。",
+        "allow_partial": "允许疑似部分汉化",
+        "allow_partial_desc": "中文条目明显少于英文条目的自带中文模组不再提示疑似部分汉化。",
+        "allow_traditional": "允许仅繁中",
+        "allow_traditional_desc": "只有繁体中文的模组不再提示仅有繁体中文。"
+      },
+      "problem": {
+        "multi_pack": "多汉化包并存：{count} 个已启用（生效：{effective}）",
+        "pack_disabled": "汉化包已安装但未启用：{packs}",
+        "pack_unmatched": "汉化包未匹配到原模组",
+        "pack_version_mismatch": "汉化包可能不适用于当前游戏版本 {game_major}（标注支持 {supported}）",
+        "partial_zh": "疑似部分汉化：中文条目 {zh_entries} / 英文条目 {en_entries}（相对英文语言包 {percent}%）",
+        "traditional_only": "仅有繁体中文，无简体"
+      },
+      "query_button": "查询工坊候选（{count}）",
+      "query_done": "已查询 {queried} 个模组，{found} 个有候选",
+      "query_done_with_errors": "已查询 {queried} 个模组，{found} 个有候选，{errors} 个失败",
+      "query_source_cache_hint": "未配置 Steam Web API Key，仅搜索本地工坊缓存",
+      "querying": "正在查询工坊…",
+      "refresh": "重新体检",
+      "search_placeholder": "筛选模组名称、包 ID 或候选汉化",
+      "subscribe": "订阅",
+      "subscriptions": "{count} 订阅",
+      "title": "模组汉化体检",
+      "version_unknown": "未知"
     },
     "log_panel": {
       "collapse_details": "收起详情",
@@ -4696,6 +4795,16 @@
       "share_code_failed": "生成分享码失败。请检查当前启用列表是否有效，或稍后重试。",
       "share_code_imported": "分享码已导入"
     },
+    "localization_audit": {
+      "enable_failed": "启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。",
+      "export_failed": "导出汉化体检报告失败。请检查目标目录权限后重试。",
+      "load_failed": "汉化体检失败。请确认当前环境已正确扫描模组后重试。",
+      "open_workshop_failed": "无法打开工坊页面。请确认 Steam 已启动后重试。",
+      "packs_enabled": "已启用汉化包并保存加载顺序",
+      "query_failed": "查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。",
+      "report_exported": "报告已导出：{path}",
+      "subscribe_failed": "订阅请求未发送。请确认 Steam 已启动并登录后重试。"
+    },
     "log_panel": {
       "copy_failed": "复制失败，可能是浏览器权限限制",
       "copy_success": "成功复制 {count} 条日志",
@@ -5089,6 +5198,7 @@
         "importing_share_code": "正在导入分享码",
         "menu": "加载序列"
       },
+      "localization_audit": "模组汉化体检",
       "log_viewer": "日志页面",
       "mod_residue_cleanup": "查看和清理卸载残留",
       "mod_settings": "查看模组设置文件",
