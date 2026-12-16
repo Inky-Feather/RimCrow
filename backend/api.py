@@ -161,6 +161,9 @@ from backend.managers.mgr_recommendation_export import RecommendationExportManag
 from backend.managers.mgr_multiplayer_compat import MultiplayerCompatibilityManager
 from backend.load_order.language_pack_ownership import is_language_pack_mod, resolve_language_pack_ownership_for_mods
 from backend.load_order.package_tokens import build_steam_package_token, parse_package_token, select_mod_instance
+from backend.localization.audit import AuditOptions, CATEGORY_MISSING_ZH, audit_mods, build_summary, missing_items
+from backend.localization.candidates import is_queryable_name, query_candidates_for_items
+from backend.localization.report import build_json_payload, build_markdown, default_export_filename
 from backend.browser_runtime import build_sub_browser_target_url
 from backend.utils.restart import launch_new_application
 from backend.migrations.app_upgrade import normalize_duplicate_group_names_on_load, run_app_upgrade_migrations
@@ -9128,8 +9131,321 @@ class API:
         except Exception as e:
             logger.error(f"启动文件搜索失败: {e}", exc_info=True)
             return ApiResponse.error("启动文件搜索失败", code="FILE_SEARCH.START_FAILED", detail=e, user_message=tr("api.file_search.start_failed", "启动文件搜索失败。请检查搜索路径、ripgrep 工具状态和文件访问权限。"))
-        
-        
+
+    # =========================================================================
+    #  17 模组汉化体检（Localization Audit）
+    # =========================================================================
+
+    @staticmethod
+    def _localization_public_result(result: dict[str, Any]) -> dict[str, Any]:
+        """移除仅后端使用的内部字段，避免把磁盘路径等细节带到前端。"""
+        items: list[dict[str, Any]] = []
+        for item in result.get("items") or []:
+            cleaned = {key: value for key, value in item.items() if key not in {"_disabled", "path"}}
+            cleaned["queryable"] = item["category"] == CATEGORY_MISSING_ZH and is_queryable_name(item["name"])
+            items.append(cleaned)
+        return {**result, "items": items}
+
+    def _localization_cache_key(self, item):
+        return (getattr(self.active_context, "profile_id", ""), self.active_context.game_config_path,
+                item["package_id"], item["name"], item["workshop_id"])
+
+    @staticmethod
+    def _localization_valid_ids(ids):
+        return isinstance(ids, list) and all(isinstance(pid, str) and pid.strip() for pid in ids)
+
+    def _localization_build_audit(self, options: dict | None = None) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+        """只读体检：复用当前环境的模组扫描结果、语言包归属与规则解析。"""
+        if not self.active_context or not self.active_context.is_healthy:
+            return None, ApiResponse.error(tr("api.localization.context_unhealthy", "当前环境未就绪，无法执行汉化体检"))
+        opts = AuditOptions.from_dict(options)
+        context = self.active_context
+        active_load = self.load_order_mgr.read_active_mods() if self.load_order_mgr else {}
+        if (not isinstance(active_load, dict) or active_load.get("errors") or not active_load.get("modify_time")
+                or not self._localization_valid_ids(active_load.get("active_mods"))):
+            return None, ApiResponse.error(tr("errors.load_order.parse_failed", "排序文件解析失败，请检查文件格式是否正确。"))
+        active_ids = active_load["active_mods"]
+        _, tokens = self._canonicalize_load_order_ids(active_ids)
+        context_mods = list(_build_mod_map_for_load_order_tokens(ModDAO.get_profile_mods(context), tokens).values())
+        disabled_mods = ModDAO.get_profile_disabled_mods(context)
+        _attach_language_pack_type_flags(context_mods)
+        _attach_language_pack_type_flags(disabled_mods)
+        rule_mgr = self.sorter.rule_mgr if (self.sorter and self.sorter.rule_mgr) else None
+        _attach_effective_rules_to_mod_instances(context_mods, rule_mgr)
+        language_pack_owner_map = resolve_language_pack_ownership_for_mods(
+            context_mods,
+            user_mod_rules=(rule_mgr.user_mod_rules if rule_mgr else {}),
+        )
+        _attach_language_pack_ownership_to_mod_instances(context_mods, language_pack_owner_map)
+        result = audit_mods(
+            context_mods,
+            active_ids=active_ids,
+            game_version=str(getattr(self.active_context, "game_version", "") or ""),
+            options=opts,
+            disabled_mods=disabled_mods,
+        )
+        if self.active_context is not context:
+            return None, ApiResponse.error(tr("api.localization.context_unhealthy", "当前环境未就绪，无法执行汉化体检"))
+        # 复用本会话已查询到的工坊候选，导出报告时无需再次联网。
+        cache = getattr(self, "_localization_candidate_cache", None)
+        if isinstance(cache, dict) and cache:
+            installed = {item["workshop_id"] for item in result["items"] if item["workshop_id"]}
+            changed = False
+            for item in result["items"]:
+                cached = cache.get(self._localization_cache_key(item))
+                if cached and item["active"] and item["category"] == CATEGORY_MISSING_ZH and not item["disabled"]:
+                    item["candidates"] = [dict(candidate) for candidate in cached if candidate["workshop_id"] not in installed]
+                    changed = True
+            if changed:
+                result["summary"] = build_summary(result["items"])
+        return result, None
+
+    @log_api_call
+    def localization_audit(self, options: dict | None = None):
+        """对当前环境执行模组汉化体检，返回统计与逐模组结果。"""
+        try:
+            result, error = self._localization_build_audit(options)
+            if error:
+                return error
+            return ApiResponse.success(self._localization_public_result(result))
+        except Exception as e:
+            return ApiResponse.error(
+                "汉化体检失败",
+                code="LOCALIZATION.AUDIT_FAILED",
+                detail=e,
+                user_message=tr("api.localization.audit_failed", "汉化体检失败。请确认当前环境已正确扫描模组后重试。"),
+            )
+
+    def localization_cancel_query(self, request_id: str):
+        current = getattr(self, "_localization_query", None)
+        if current and current[0] == request_id:
+            current[1].set()
+        return ApiResponse.success({})
+
+    @log_api_call
+    def localization_query_candidates(self, package_ids: list[str] | None = None, options: dict | None = None, request_id: str = ""):
+        """为缺失汉化的生效模组查询工坊候选汉化包。"""
+        if package_ids is not None and not self._localization_valid_ids(package_ids):
+            return ApiResponse.error(tr("api.localization.no_query_targets", "没有需要查询工坊候选的缺失汉化模组"))
+        context = self.active_context
+        stop = threading.Event()
+        self._localization_query = (request_id, stop)
+
+        def cancelled():
+            return stop.is_set() or self.active_context is not context or self._localization_query[1] is not stop
+
+        try:
+            result, error = self._localization_build_audit(options)
+            if error:
+                return error
+            target_ids = set(self._canonicalize_load_order_ids(package_ids)[0])
+            targets = [
+                item for item in missing_items(result)
+                if (package_ids is None or item["package_id"] in target_ids) and is_queryable_name(item["name"])
+            ]
+            if not targets:
+                return ApiResponse.warning(tr("api.localization.no_query_targets", "没有需要查询工坊候选的缺失汉化模组"))
+            use_online = bool(SteamWebAPI._get_steam_web_api_key())
+            fallback = threading.Event()
+
+            def search_fn(query: str, limit: int) -> list[dict[str, Any]]:
+                page_size = max(1, min(int(limit or 20), 50))
+                if use_online and not fallback.is_set():
+                    try:
+                        data = SteamWebAPI.search_workshop_items_enhanced(
+                            query, cursor="*", page_size=page_size, sort="relevance",
+                            filters={"skip_author_profiles": True, "skip_summary_save": True},
+                        )
+                        if isinstance(data, dict) and isinstance(data.get("items"), list):
+                            return data["items"]
+                    except Exception:
+                        pass  # 网络异常可能包含密钥，不返回原始异常。
+                    fallback.set()
+                if cancelled():
+                    return []
+                data = ExtDAO.search_workshop(query, 1, page_size=page_size)
+                if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+                    raise ValueError("Invalid workshop cache result")
+                return data["items"]
+
+            installed = {item["workshop_id"] for item in result["items"] if item["workshop_id"]}
+            query_results = query_candidates_for_items(
+                targets, search_fn, max_per_mod=3, concurrency=3, exclude_ids=installed, cancelled=cancelled,
+            )
+            if cancelled():
+                return ApiResponse.warning(tr("api.common.cancelled", "已取消"))
+            cache = getattr(self, "_localization_candidate_cache", {})
+            for item in targets:
+                entry = query_results.get(item["package_id"])
+                if entry is None:
+                    continue
+                key = self._localization_cache_key(item)
+                item["candidates"] = entry["candidates"]
+                if entry["candidates"]:
+                    cache[key] = entry["candidates"]
+                else:
+                    cache.pop(key, None)
+            self._localization_candidate_cache = cache
+            payload = {
+                "results": query_results,
+                "summary": build_summary(result["items"]),
+                "source": "cache_fallback" if fallback.is_set() else ("steam_online" if use_online else "cache"),
+            }
+            return ApiResponse.success(payload, message=tr("api.localization.candidates_queried", "工坊候选查询完成"))
+        except Exception as e:
+            return ApiResponse.error(
+                "查询工坊汉化候选失败",
+                code="LOCALIZATION.QUERY_CANDIDATES_FAILED",
+                detail=e,
+                context={"package_ids": package_ids},
+                user_message=tr("api.localization.query_candidates_failed", "查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。"),
+            )
+
+    @log_api_call
+    def localization_export_report(self, export_format: str = "markdown", options: dict | None = None):
+        """导出汉化体检报告（Markdown 或 JSON）。"""
+        if not self.active_context or not self.active_context.is_healthy:
+            return ApiResponse.error(tr("api.localization.context_unhealthy", "当前环境未就绪，无法执行汉化体检"))
+        fmt = str(export_format).strip().lower()
+        if fmt not in {"markdown", "json"}:
+            return ApiResponse.error(tr("api.localization.export_failed", "导出汉化体检报告失败。请检查目标目录权限后重试。"))
+        try:
+            result, error = self._localization_build_audit(options)
+            if error:
+                return error
+            if fmt == "json":
+                content = json.dumps(build_json_payload(result), ensure_ascii=False, indent=2) + "\n"
+                file_types = ("JSON Files (*.json)", "All Files (*.*)")
+                suffix = ".json"
+            else:
+                content = build_markdown(result)
+                file_types = ("Markdown Files (*.md)", "All Files (*.*)")
+                suffix = ".md"
+            target = file_mgr.save_file_dialog(
+                initial_dir=self._get_default_desktop_dir(),
+                default_filename=default_export_filename(fmt),
+                file_types=file_types,
+            )
+            if not target:
+                return ApiResponse.warning(tr("api.common.cancelled", "已取消"))
+            target_path = Path(str(target))
+            if target_path.suffix and target_path.suffix.lower() != suffix:
+                return ApiResponse.error(tr("api.localization.export_failed", "导出汉化体检报告失败。请检查目标目录权限后重试。"))
+            if not target_path.suffix:
+                target_path = target_path.with_suffix(suffix)
+            target_path.write_text(content, encoding="utf-8")
+            return ApiResponse.success(
+                {"path": normalize_path_for_storage(str(target_path)), "format": fmt},
+                message=tr("api.localization.report_exported", "汉化体检报告已导出"),
+            )
+        except Exception as e:
+            return ApiResponse.error(
+                "导出汉化体检报告失败",
+                code="LOCALIZATION.EXPORT_FAILED",
+                detail=e,
+                context={"export_format": fmt},
+                user_message=tr("api.localization.export_failed", "导出汉化体检报告失败。请检查目标目录权限后重试。"),
+            )
+
+    @log_api_call
+    def localization_enable_packs(self, package_ids: list[str], base_version_token: dict | None = None):
+        """把已安装但未启用的汉化包智能插入到当前加载顺序并保存到 ModsConfig.xml。"""
+        if not self.active_context or not self.active_context.is_healthy:
+            return ApiResponse.error(tr("api.localization.context_unhealthy", "当前环境未就绪，无法执行汉化体检"))
+        if not self.load_order_mgr:
+            return ApiResponse.error(tr("api.load_order.manager_not_initialized", "加载顺序管理器未初始化"))
+        targets = package_ids if self._localization_valid_ids(package_ids) else []
+        if not targets:
+            return ApiResponse.error(tr("api.localization.enable_no_targets", "未指定要启用的汉化包"))
+        try:
+            context = self.active_context
+            manager = self.load_order_mgr
+            latest = manager.read_active_mods()
+            if (not isinstance(latest, dict) or latest.get("errors") or not latest.get("modify_time")
+                    or not self._localization_valid_ids(latest.get("active_mods"))
+                    or not isinstance(latest.get("version_token"), dict) or not latest["version_token"]):
+                return ApiResponse.error(tr("errors.load_order.parse_failed", "排序文件解析失败，请检查文件格式是否正确。"))
+            current_active = latest["active_mods"]
+            version_token = latest["version_token"]
+            if base_version_token is not None and base_version_token != version_token:
+                return ApiResponse.warning(tr("api.load_order.disk_changed", "磁盘加载顺序已被外部修改，请先处理冲突。"))
+            canonical_target_ids, target_token_map = self._canonicalize_load_order_ids(targets)
+            canonical_current_ids, current_token_map = self._canonicalize_load_order_ids(current_active)
+            if not canonical_target_ids or len(canonical_current_ids) != len(current_active):
+                return ApiResponse.error(tr("errors.load_order.parse_failed", "排序文件解析失败，请检查文件格式是否正确。"))
+            active_canonical_set = set(canonical_current_ids)
+            pending_ids = [cid for cid in canonical_target_ids if cid not in active_canonical_set]
+            already_active = [cid for cid in canonical_target_ids if cid in active_canonical_set]
+            if not pending_ids:
+                return ApiResponse.success(
+                    {
+                        "saved": True,
+                        "enabled": [],
+                        "already_active": already_active,
+                        "active_ids": current_active,
+                        "modify_time": latest.get("modify_time", 0) if isinstance(latest, dict) else 0,
+                        "version_token": version_token,
+                    },
+                    message=tr("api.localization.packs_already_enabled", "所选汉化包已在启用列表中"),
+                )
+            context_mods = ModDAO.get_profile_mods(context)
+            token_map = {**target_token_map, **current_token_map}
+            mod_map = _build_mod_map_for_load_order_tokens(context_mods, token_map)
+            pending = [mod_map[pid] for pid in pending_ids if pid in mod_map]
+            _attach_language_pack_type_flags(pending)
+            checked = audit_mods(pending, active_ids=current_active, game_version=context.game_version)
+            allowed = {item["package_id"] for item in checked["items"] if item["is_language_pack"] and not item["disabled"]}
+            if not allowed.issuperset(pending_ids) or any(target_token_map[pid] != pid for pid in pending_ids):
+                return ApiResponse.error(tr("api.localization.enable_no_targets", "未指定要启用的汉化包"))
+            final_ids = canonical_current_ids + pending_ids
+            confirmed = set(final_ids)
+            missing = set()
+            rule_mgr = self.sorter.rule_mgr if self.sorter else None
+            for pid in pending_ids:
+                mod = mod_map[pid]
+                dependencies = (resolve_mod_rules(rule_mgr, pid, mod)[1].get("dependencies")
+                                if rule_mgr else mod.get("dependencies_mods"))
+                for raw in dependencies or []:
+                    dep = raw if isinstance(raw, dict) else {"package_id": raw}
+                    required = parse_package_token(dep.get("target_id") or dep.get("package_id")).canonical_package_id
+                    alternatives = {parse_package_token(alt).canonical_package_id for alt in dep.get("alternatives") or []}
+                    if required and required not in confirmed and confirmed.isdisjoint(alternatives):
+                        missing.add(required)
+            if self.sorter:
+                try:
+                    ordered = self.sorter.smart_insert_mods(pending_ids.copy(), canonical_current_ids.copy(), mod_map)
+                    missing.update(set(ordered) - confirmed)
+                    if (sorted(ordered) == sorted(final_ids)
+                            and [pid for pid in ordered if pid in active_canonical_set] == canonical_current_ids):
+                        final_ids = ordered
+                except Exception:
+                    logger.warning("汉化包智能插入失败，回退为追加到启用列表末尾", exc_info=True)
+            if missing:
+                names = [mod_map.get(pid, {}).get("name") or pid for pid in sorted(missing)]
+                return ApiResponse.warning(
+                    tr("api.localization.missing_dependencies", "未保存加载顺序。请先安装并启用以下依赖：{names}", names=", ".join(names)),
+                    {"missing_dependencies": sorted(missing), "saved": False},
+                    code="LOCALIZATION.MISSING_DEPENDENCIES",
+                )
+            if self.active_context is not context or self.load_order_mgr is not manager:
+                return ApiResponse.warning(tr("api.load_order.disk_changed", "磁盘加载顺序已被外部修改，请先处理冲突。"))
+            final_tokens = self._restore_load_order_tokens(final_ids, token_map)
+            save_res = self.load_order_save_with_token(final_tokens, True, version_token)
+            if not isinstance(save_res, dict) or save_res.get("status") != "success":
+                return save_res
+            payload = dict(save_res.get("data") or {})
+            payload["enabled"] = pending_ids
+            payload["already_active"] = already_active
+            return ApiResponse.success(payload, message=tr("api.localization.packs_enabled", "已启用汉化包并保存加载顺序"))
+        except Exception as e:
+            return ApiResponse.error(
+                "启用汉化包失败",
+                code="LOCALIZATION.ENABLE_PACKS_FAILED",
+                detail=e,
+                context={"package_ids": targets},
+                user_message=tr("api.localization.enable_packs_failed", "启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。"),
+            )
+
 
 if __name__ == "__main__":
     # valid_field_names = set(UserModData._meta.fields.keys()) # type: ignore

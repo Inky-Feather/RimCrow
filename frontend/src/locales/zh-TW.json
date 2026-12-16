@@ -1110,6 +1110,20 @@
       "transfer_preparing": "準備{action}...",
       "transfer_running": "正在{action}: {name}",
       "transfer_source_missing": "未找到指定的源檔案"
+    },
+    "localization": {
+      "audit_failed": "[UNTRANSLATED] 汉化体检失败。请确认当前环境已正确扫描模组后重试。",
+      "candidates_queried": "[UNTRANSLATED] 工坊候选查询完成",
+      "context_unhealthy": "[UNTRANSLATED] 当前环境未就绪，无法执行汉化体检",
+      "enable_no_targets": "[UNTRANSLATED] 未指定要启用的汉化包",
+      "enable_packs_failed": "[UNTRANSLATED] 启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。",
+      "export_failed": "[UNTRANSLATED] 导出汉化体检报告失败。请检查目标目录权限后重试。",
+      "no_query_targets": "[UNTRANSLATED] 没有需要查询工坊候选的缺失汉化模组",
+      "packs_already_enabled": "[UNTRANSLATED] 所选汉化包已在启用列表中",
+      "packs_enabled": "[UNTRANSLATED] 已启用汉化包并保存加载顺序",
+      "query_candidates_failed": "[UNTRANSLATED] 查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。",
+      "report_exported": "[UNTRANSLATED] 汉化体检报告已导出",
+      "missing_dependencies": "[UNTRANSLATED] 未保存加载顺序。请先安装并启用以下依赖：{names}"
     }
   },
   "brand": {
@@ -1372,6 +1386,14 @@
       "workshop_id_lookup": "工坊 ID 查詢",
       "workshop_relation": "獲取{label}",
       "workshop_search": "工坊檢索"
+    },
+    "localization_audit": {
+      "enable_pack": "[UNTRANSLATED] 启用汉化包",
+      "export_report": "[UNTRANSLATED] 导出汉化体检报告",
+      "load": "[UNTRANSLATED] 汉化体检",
+      "open_workshop": "[UNTRANSLATED] 打开工坊页面",
+      "query_candidates": "[UNTRANSLATED] 查询工坊候选",
+      "subscribe": "[UNTRANSLATED] 订阅汉化包"
     }
   },
   "command": {
@@ -3009,6 +3031,87 @@
         "title": "確認轉移",
         "workshop_warning": "\n注意：轉移到創意工坊目錄後可能會被 Steam 再次改變"
       }
+    },
+    "localization_audit": {
+      "badge": {
+        "disabled": "[UNTRANSLATED] 已禁用",
+        "not_enabled": "[UNTRANSLATED] 未启用",
+        "outdated_allowed": "[UNTRANSLATED] 过时汉化（已允许）"
+      },
+      "card": {
+        "all": "[UNTRANSLATED] 全部模组",
+        "disabled": "[UNTRANSLATED] 已禁用",
+        "has_candidates": "[UNTRANSLATED] 工坊有候选",
+        "with_problems": "[UNTRANSLATED] 待处理"
+      },
+      "category": {
+        "builtin_zh": "[UNTRANSLATED] 自带中文",
+        "covered_by_pack": "[UNTRANSLATED] 已装汉化包",
+        "localization_pack": "[UNTRANSLATED] 汉化包",
+        "missing_zh": "[UNTRANSLATED] 缺失汉化",
+        "official": "[UNTRANSLATED] 官方",
+        "no_l10n": "[UNTRANSLATED] 无需汉化"
+      },
+      "confidence": {
+        "high": "[UNTRANSLATED] 高",
+        "low": "[UNTRANSLATED] 低",
+        "medium": "[UNTRANSLATED] 中"
+      },
+      "confirm_enable_message": "[UNTRANSLATED] 将把「{names}」插入当前启用列表并保存到 ModsConfig.xml。是否继续？",
+      "confirm_enable_title": "[UNTRANSLATED] 启用汉化包",
+      "empty": "[UNTRANSLATED] 没有符合条件的模组。",
+      "enable_pack": "[UNTRANSLATED] 启用汉化包",
+      "export_json": "[UNTRANSLATED] 导出 JSON",
+      "export_markdown": "[UNTRANSLATED] 导出 Markdown",
+      "game_info": "[UNTRANSLATED] 游戏版本：{version}（主版本 {major}）· 生效模组 {total} 个",
+      "help": "[UNTRANSLATED] 基于当前环境的模组扫描结果做只读体检：识别自带简体中文、已装汉化包、仅繁中、疑似部分汉化与缺失汉化的模组，并可查询工坊候选汉化包、订阅候选或一键启用已安装未启用的汉化包。\n宽松判定开关只取消对应的问题提示，不改变模组状态，仅对本次体检生效。\n汉化包与原模组的关联优先使用依赖与归属推断，其次按名称或包 ID 包含关系兜底；多个启用汉化包并存时，最后加载的生效。",
+      "include_disabled": "[UNTRANSLATED] 含已禁用",
+      "join_more": "[UNTRANSLATED] {names} 等 {count} 个",
+      "list_count": "[UNTRANSLATED] 共 {count} 个模组",
+      "loading": "[UNTRANSLATED] 正在体检…",
+      "note": {
+        "builtin_base": "[UNTRANSLATED] 内置简体中文 · {files} 个文件 · 条目 {entries}",
+        "builtin_ratio": "[UNTRANSLATED] 英文语言包 {en_entries} 条（{percent}%）",
+        "covered": "[UNTRANSLATED] 汉化来自：{name}（生效）",
+        "missing": "[UNTRANSLATED] 缺失简体中文",
+        "more_disabled": "[UNTRANSLATED] {count} 个已安装未启用",
+        "more_enabled": "[UNTRANSLATED] 另有 {count} 个启用",
+        "official": "[UNTRANSLATED] 官方内容 · 内置简体中文",
+        "pack_disabled": "[UNTRANSLATED] 汉化包已安装但未启用：{packs}",
+        "pack_targets": "[UNTRANSLATED] 语言包 → {targets}",
+        "pack_unmatched": "[UNTRANSLATED] 语言包 · 未匹配到原模组",
+        "traditional": "[UNTRANSLATED] 另有繁中",
+        "no_l10n": "[UNTRANSLATED] 未发现语言文件 · 无需汉化"
+      },
+      "open_workshop": "[UNTRANSLATED] 打开工坊",
+      "option": {
+        "allow_outdated": "[UNTRANSLATED] 允许过时汉化",
+        "allow_outdated_desc": "[UNTRANSLATED] 版本标注低于当前游戏主版本的汉化包不再提示版本不匹配。",
+        "allow_partial": "[UNTRANSLATED] 允许疑似部分汉化",
+        "allow_partial_desc": "[UNTRANSLATED] 中文条目明显少于英文条目的自带中文模组不再提示疑似部分汉化。",
+        "allow_traditional": "[UNTRANSLATED] 允许仅繁中",
+        "allow_traditional_desc": "[UNTRANSLATED] 只有繁体中文的模组不再提示仅有繁体中文。"
+      },
+      "problem": {
+        "multi_pack": "[UNTRANSLATED] 多汉化包并存：{count} 个已启用（生效：{effective}）",
+        "pack_disabled": "[UNTRANSLATED] 汉化包已安装但未启用：{packs}",
+        "pack_unmatched": "[UNTRANSLATED] 汉化包未匹配到原模组",
+        "pack_version_mismatch": "[UNTRANSLATED] 汉化包可能不适用于当前游戏版本 {game_major}（标注支持 {supported}）",
+        "partial_zh": "[UNTRANSLATED] 疑似部分汉化：中文条目 {zh_entries} / 英文条目 {en_entries}（相对英文语言包 {percent}%）",
+        "traditional_only": "[UNTRANSLATED] 仅有繁体中文，无简体"
+      },
+      "query_button": "[UNTRANSLATED] 查询工坊候选（{count}）",
+      "query_done": "[UNTRANSLATED] 已查询 {queried} 个模组，{found} 个有候选",
+      "query_done_with_errors": "[UNTRANSLATED] 已查询 {queried} 个模组，{found} 个有候选，{errors} 个失败",
+      "query_fallback": "[UNTRANSLATED] 在线搜索失败，已回退到本地工坊缓存",
+      "unsaved_order": "[UNTRANSLATED] 加载顺序有未保存的更改，请先保存或撤销。",
+      "query_source_cache_hint": "[UNTRANSLATED] 未配置 Steam Web API Key，仅搜索本地工坊缓存",
+      "refresh": "[UNTRANSLATED] 重新体检",
+      "search_placeholder": "[UNTRANSLATED] 筛选模组名称、包 ID 或候选汉化",
+      "subscribe": "[UNTRANSLATED] 订阅",
+      "subscriptions": "[UNTRANSLATED] {count} 订阅",
+      "title": "[UNTRANSLATED] 模组汉化体检",
+      "version_unknown": "[UNTRANSLATED] 未知"
     }
   },
   "errors": {
@@ -4942,6 +5045,16 @@
       "workshop_retranslated": "已重新翻譯說明",
       "workshop_translated": "已翻譯說明",
       "workshop_translation_cleared": "已清理翻譯"
+    },
+    "localization_audit": {
+      "enable_failed": "[UNTRANSLATED] 启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。",
+      "export_failed": "[UNTRANSLATED] 导出汉化体检报告失败。请检查目标目录权限后重试。",
+      "load_failed": "[UNTRANSLATED] 汉化体检失败。请确认当前环境已正确扫描模组后重试。",
+      "open_workshop_failed": "[UNTRANSLATED] 无法打开工坊页面。请确认 Steam 已启动后重试。",
+      "packs_enabled": "[UNTRANSLATED] 已启用汉化包并保存加载顺序",
+      "query_failed": "[UNTRANSLATED] 查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。",
+      "report_exported": "[UNTRANSLATED] 报告已导出：{path}",
+      "subscribe_failed": "[UNTRANSLATED] 订阅请求未发送。请确认 Steam 已启动并登录后重试。"
     }
   },
   "tooltip": {
@@ -5095,7 +5208,8 @@
       "rules": "規則頁面",
       "settings": "設定",
       "texture_opt": "貼圖優化",
-      "workspace_hub": "庫存管理中樞"
+      "workspace_hub": "庫存管理中樞",
+      "localization_audit": "[UNTRANSLATED] 模组汉化体检"
     },
     "i18n": {
       "translation_mode": {

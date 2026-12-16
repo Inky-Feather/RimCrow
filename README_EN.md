@@ -22,6 +22,7 @@ Chinese docs are the primary source of truth. English docs are maintained as pai
 - Backup, import, and export: see [Backup, Import, and Export](./doc/en/06-backup-import-export.md).
 - Logs and AI diagnosis: see [Logs and AI Diagnosis](./doc/en/08-logs-and-ai-diagnosis.md).
 - Texture optimization: see [Texture Optimization](./doc/en/07-texture-optimization.md).
+- Localization audit: see [Mod Localization Audit](./doc/en/09-localization-audit.md) for finding missing Chinese, Traditional-only mods, possibly partial translations, and inactive localization packs, with workshop candidate search.
 
 ## Platform Status
 
@@ -43,6 +44,7 @@ Chinese docs are the primary source of truth. English docs are maintained as pai
 - Detect missing items, duplicate package IDs, coexisting versions, removed mods, and leftover records.
 - View game logs, group common errors, search file contents, and use AI-assisted log diagnosis.
 - Optimize textures with DDS generation, scaling options, fallback handling, and cleanup tools.
+- Audit mod localization: detect built-in Chinese, pack-covered mods, Traditional-only mods, possibly partial translations, and missing Chinese, with problem hints, workshop candidate search and subscription, one-click enabling of installed-but-inactive packs, relaxed options, and Markdown / JSON report export.
 - Export mod recommendation lists in several formats.
 - Use the multi-language UI and external translation workflow.
 

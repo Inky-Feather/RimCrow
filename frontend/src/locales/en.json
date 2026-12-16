@@ -1110,6 +1110,20 @@
       "transfer_preparing": "Preparing to {action}...",
       "transfer_running": "{action}: {name}",
       "transfer_source_missing": "Specified source files were not found"
+    },
+    "localization": {
+      "audit_failed": "Localization audit failed. Please make sure the current environment has scanned mods, then try again.",
+      "candidates_queried": "Workshop candidate search completed",
+      "context_unhealthy": "The current environment is not ready; cannot run the localization audit.",
+      "missing_dependencies": "Load order unchanged. Install and enable these dependencies first: {names}",
+      "enable_no_targets": "No localization pack selected to enable.",
+      "enable_packs_failed": "Failed to enable localization packs. Check the pack status, rule configuration, and ModsConfig.xml write permissions.",
+      "export_failed": "Failed to export the localization audit report. Check the target folder permissions and try again.",
+      "no_query_targets": "There are no active mods missing Simplified Chinese to search workshop candidates for.",
+      "packs_already_enabled": "The selected localization packs are already enabled.",
+      "packs_enabled": "Localization packs enabled and load order saved.",
+      "query_candidates_failed": "Failed to search workshop localization candidates. Check the network connection, Steam Web API Key, or local workshop cache and try again.",
+      "report_exported": "Localization audit report exported."
     }
   },
   "brand": {
@@ -1372,6 +1386,14 @@
       "workshop_id_lookup": "Workshop ID lookup",
       "workshop_relation": "Get {label}",
       "workshop_search": "Workshop search"
+    },
+    "localization_audit": {
+      "enable_pack": "Enable localization pack",
+      "export_report": "Export localization audit report",
+      "load": "Localization audit",
+      "open_workshop": "Open workshop page",
+      "query_candidates": "Search workshop candidates",
+      "subscribe": "Subscribe to localization pack"
     }
   },
   "command": {
@@ -3009,6 +3031,87 @@
         "title": "Confirm transfer",
         "workshop_warning": "\nNote: Steam may modify items again after transfer to the Workshop folder"
       }
+    },
+    "localization_audit": {
+      "badge": {
+        "disabled": "Disabled",
+        "not_enabled": "Not enabled",
+        "outdated_allowed": "Outdated localization (allowed)"
+      },
+      "card": {
+        "all": "All mods",
+        "disabled": "Disabled",
+        "has_candidates": "Has candidates",
+        "with_problems": "Needs attention"
+      },
+      "category": {
+        "builtin_zh": "Built-in Chinese",
+        "covered_by_pack": "Covered by pack",
+        "localization_pack": "Localization pack",
+        "missing_zh": "Missing Chinese",
+        "no_l10n": "No text",
+        "official": "Official"
+      },
+      "confidence": {
+        "high": "High",
+        "low": "Low",
+        "medium": "Medium"
+      },
+      "confirm_enable_message": "This will insert {names} into the active list and save it to ModsConfig.xml. Continue?",
+      "confirm_enable_title": "Enable localization pack",
+      "empty": "No mods match the current filters.",
+      "enable_pack": "Enable pack",
+      "export_json": "Export JSON",
+      "export_markdown": "Export Markdown",
+      "game_info": "Game version: {version} (major {major}) · {total} active mods",
+      "help": "Runs a read-only audit on the current environment's mod scan: identifies mods with built-in Simplified Chinese, mods covered by installed localization packs, Traditional Chinese only, possibly partial translations, and missing Chinese, then lets you search workshop candidate packs, subscribe to candidates, or enable installed but inactive packs with one click.\nCode-only, texture-only, or patch-only mods without language files are classified as \"No text\" and are excluded from missing-translation counts and workshop candidate searches.\nThe relaxed options only suppress the matching problem hints; they do not change mod categories and apply to this audit only.\nLocalization packs are linked to target mods by dependencies and ownership inference first, then by name or package ID containment; when multiple enabled packs exist, the last loaded one takes effect.",
+      "include_disabled": "Include disabled",
+      "join_more": "{names} and {count} more",
+      "list_count": "{count} mods",
+      "loading": "Running audit...",
+      "note": {
+        "builtin_base": "Built-in Simplified Chinese · {files} files · {entries} entries",
+        "builtin_ratio": "English pack {en_entries} entries ({percent}%)",
+        "covered": "Localization from: {name} (effective)",
+        "missing": "Missing Simplified Chinese",
+        "more_disabled": "{count} installed but not enabled",
+        "more_enabled": "{count} more enabled",
+        "no_l10n": "No language files found · no translation needed",
+        "official": "Official content · Built-in Simplified Chinese",
+        "pack_disabled": "Localization pack installed but not enabled: {packs}",
+        "pack_targets": "Language pack → {targets}",
+        "pack_unmatched": "Language pack · No matching mod",
+        "traditional": "Traditional Chinese also available"
+      },
+      "open_workshop": "Open workshop",
+      "option": {
+        "allow_outdated": "Allow outdated",
+        "allow_outdated_desc": "Stop flagging localization packs whose supported versions are all older than the current game major version.",
+        "allow_partial": "Allow partial",
+        "allow_partial_desc": "Stop flagging built-in Chinese mods whose Chinese entries are clearly fewer than their English entries.",
+        "allow_traditional": "Allow Traditional only",
+        "allow_traditional_desc": "Stop flagging mods that only have Traditional Chinese."
+      },
+      "problem": {
+        "multi_pack": "Multiple localization packs enabled: {count} (effective: {effective})",
+        "pack_disabled": "Localization pack installed but not enabled: {packs}",
+        "pack_unmatched": "Localization pack does not match any mod",
+        "pack_version_mismatch": "Localization pack may not match the current game version {game_major} (declared support: {supported})",
+        "partial_zh": "Possibly partial translation: {zh_entries} Chinese entries / {en_entries} English entries ({percent}% of the English pack)",
+        "traditional_only": "Traditional Chinese only, no Simplified Chinese"
+      },
+      "query_button": "Search workshop candidates ({count})",
+      "query_done": "Searched {queried} mods, {found} with candidates",
+      "query_done_with_errors": "Searched {queried} mods, {found} with candidates, {errors} failed",
+      "query_fallback": "Online search failed. Switched to the local workshop cache.",
+      "unsaved_order": "Save or discard unsaved load order changes first.",
+      "query_source_cache_hint": "No Steam Web API Key configured; searched the local workshop cache only",
+      "refresh": "Run audit again",
+      "search_placeholder": "Filter by mod name, package ID, or candidate",
+      "subscribe": "Subscribe",
+      "subscriptions": "{count} subscribers",
+      "title": "Mod Localization Audit",
+      "version_unknown": "Unknown"
     }
   },
   "errors": {
@@ -4942,6 +5045,16 @@
       "workshop_retranslated": "Description retranslated",
       "workshop_translated": "Description translated",
       "workshop_translation_cleared": "Translation cleared"
+    },
+    "localization_audit": {
+      "enable_failed": "Failed to enable localization pack. Check the pack status, rule configuration, and ModsConfig.xml write permissions.",
+      "export_failed": "Failed to export the localization audit report. Check the target folder permissions and try again.",
+      "load_failed": "Localization audit failed. Please make sure the current environment has scanned mods, then try again.",
+      "open_workshop_failed": "Unable to open the workshop page. Make sure Steam is running and try again.",
+      "packs_enabled": "Localization pack enabled and load order saved",
+      "query_failed": "Failed to search workshop localization candidates. Check the network connection, Steam Web API Key, or local workshop cache and try again.",
+      "report_exported": "Report exported: {path}",
+      "subscribe_failed": "Subscription request was not sent. Make sure Steam is running and signed in, then try again."
     }
   },
   "tooltip": {
@@ -5095,7 +5208,8 @@
       "rules": "Rules",
       "settings": "Settings",
       "texture_opt": "Texture optimization",
-      "workspace_hub": "Inventory management hub"
+      "workspace_hub": "Inventory management hub",
+      "localization_audit": "Mod localization audit"
     },
     "i18n": {
       "translation_mode": {
