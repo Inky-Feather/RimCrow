@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import lru_cache
 import os
 from pathlib import Path
 import re
@@ -54,6 +53,8 @@ class AuditOptions:
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any] | None) -> "AuditOptions":
+        if payload is not None and (not isinstance(payload, dict) or any(type(value) is not bool for value in payload.values())):
+            raise ValueError("Invalid localization options")
         payload = payload or {}
         return cls(
             allow_outdated_zh=bool(payload.get("allow_outdated_zh") or payload.get("allowOutdatedZh")),
@@ -250,7 +251,7 @@ def _normalize_mod_relative_path(raw: Any) -> str | None:
     while "//" in text:
         text = text.replace("//", "/")
     parts = [part for part in text.strip("/").split("/") if part and part != "."]
-    if any(part == ".." for part in parts):
+    if ":" in text or ".." in parts:
         return None
     return "/".join(parts)
 
@@ -266,7 +267,9 @@ def _loadfolders_entries(loadfolders_path: Path) -> dict[tuple[int, int], list[d
         if version_key is None:
             continue
         entries: list[dict[str, Any]] = []
-        for entry in child.findall("li"):
+        for entry in child:
+            if entry.tag.split("}", 1)[-1] != "li":
+                continue
             rel_path = _normalize_mod_relative_path(entry.text)
             if rel_path is None:
                 continue
@@ -275,8 +278,7 @@ def _loadfolders_entries(loadfolders_path: Path) -> dict[tuple[int, int], list[d
                 for name, value in entry.attrib.items()
             }
             entries.append({"path": rel_path, "attrs": attrs})
-        if entries:
-            blocks[version_key] = entries
+        blocks.setdefault(version_key, []).extend(entries)
     return blocks
 
 
@@ -418,7 +420,7 @@ def _scan_language_folder(lang_dir: Path, result: LanguageScan) -> None:
                 if count > 0:
                     result.other_files += count
                     result.has_language_files = True
-        elif lower.endswith(".tar"):
+        elif lower.endswith(".tar") and entry.is_file() and entry.stat().st_size > 0:
             result.has_language_files = True
             base_name = lower[:-4].strip()
             if _is_simplified_folder(base_name):
@@ -429,17 +431,6 @@ def _scan_language_folder(lang_dir: Path, result: LanguageScan) -> None:
                 result.has_traditional = True
             elif not _is_english_folder(base_name):
                 result.other_files += 1
-
-
-@lru_cache(maxsize=512)
-def _scan_languages_cached(folders_key: tuple[str, ...], mtime_key: tuple[tuple[str, int], ...]) -> LanguageScan:
-    # mtime_key 仅用于让缓存随目录变化失效，本身不参与扫描逻辑。
-    result = LanguageScan()
-    for folder_text in folders_key:
-        lang_dir = Path(folder_text) / "Languages"
-        if lang_dir.is_dir():
-            _scan_language_folder(lang_dir, result)
-    return result
 
 
 def scan_languages(
@@ -455,18 +446,12 @@ def scan_languages(
         return LanguageScan()
     try:
         folders = resolve_active_mod_folders(path, game_version, active_ids)
-        folders_key = tuple(str(folder) for folder in folders)
-        mtime_entries: list[tuple[str, int]] = []
+        result = LanguageScan()
         for folder in folders:
             lang_dir = folder / "Languages"
-            if not lang_dir.is_dir():
-                continue
-            for entry in sorted(lang_dir.iterdir(), key=lambda item: item.name.lower()):
-                try:
-                    mtime_entries.append((f"{folder}|{entry.name.lower()}", int(entry.stat().st_mtime)))
-                except OSError:
-                    continue
-        return _scan_languages_cached(folders_key, tuple(mtime_entries))
+            if lang_dir.is_dir():
+                _scan_language_folder(lang_dir, result)
+        return result
     except Exception:
         return LanguageScan()
 
@@ -669,7 +654,7 @@ def audit_mods(
         raw_mod_by_id[package_id] = mod
         lang = _mod_language_scan(mod, game_version, active_tokens)
         official = is_official_package(package_id, mod.get("store"))
-        is_pack = False if official else _is_language_pack_mod(mod, lang)
+        is_pack = not official and lang.has_zh and _is_language_pack_mod(mod, lang)
         active = (package_id in active_set) and not is_disabled
         if official:
             category = CATEGORY_OFFICIAL
@@ -719,13 +704,13 @@ def audit_mods(
         item_by_id[package_id] = item
 
     # 1) 汉化包 → 目标模组关联：依赖 / 归属结果优先，一包可关联多个模组。
-    packs = [item for item in items if item["is_language_pack"]]
+    packs = [item for item in items if item["is_language_pack"] and not item["disabled"]]
     for pack in packs:
         raw_mod = raw_mod_by_id.get(pack["package_id"]) or {}
         dependency_ids = _pack_dependency_ids(raw_mod)
         for target_id in dependency_ids:
             target = item_by_id.get(target_id)
-            if target is None or target is pack or target["is_language_pack"] or target["official"]:
+            if target is None or target["disabled"] or target is pack or target["is_language_pack"] or target["official"]:
                 continue
             # 没有语言文件的模组（如 Harmony / FSharp.Core 等库）不接收汉化包归属。
             if target["category"] == CATEGORY_NO_L10N:

@@ -1122,7 +1122,8 @@
       "packs_already_enabled": "[UNTRANSLATED] 所选汉化包已在启用列表中",
       "packs_enabled": "[UNTRANSLATED] 已启用汉化包并保存加载顺序",
       "query_candidates_failed": "[UNTRANSLATED] 查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。",
-      "report_exported": "[UNTRANSLATED] 汉化体检报告已导出"
+      "report_exported": "[UNTRANSLATED] 汉化体检报告已导出",
+      "missing_dependencies": "[UNTRANSLATED] 未保存加载顺序。请先安装并启用以下依赖：{names}"
     }
   },
   "brand": {
@@ -3038,7 +3039,7 @@
         "outdated_allowed": "[UNTRANSLATED] 过时汉化（已允许）"
       },
       "card": {
-        "all": "[UNTRANSLATED] 生效模组",
+        "all": "[UNTRANSLATED] 全部模组",
         "disabled": "[UNTRANSLATED] 已禁用",
         "has_candidates": "[UNTRANSLATED] 工坊有候选",
         "with_problems": "[UNTRANSLATED] 待处理"
@@ -3102,8 +3103,9 @@
       "query_button": "[UNTRANSLATED] 查询工坊候选（{count}）",
       "query_done": "[UNTRANSLATED] 已查询 {queried} 个模组，{found} 个有候选",
       "query_done_with_errors": "[UNTRANSLATED] 已查询 {queried} 个模组，{found} 个有候选，{errors} 个失败",
+      "query_fallback": "[UNTRANSLATED] 在线搜索失败，已回退到本地工坊缓存",
+      "unsaved_order": "[UNTRANSLATED] 加载顺序有未保存的更改，请先保存或撤销。",
       "query_source_cache_hint": "[UNTRANSLATED] 未配置 Steam Web API Key，仅搜索本地工坊缓存",
-      "querying": "[UNTRANSLATED] 正在查询工坊…",
       "refresh": "[UNTRANSLATED] 重新体检",
       "search_placeholder": "[UNTRANSLATED] 筛选模组名称、包 ID 或候选汉化",
       "subscribe": "[UNTRANSLATED] 订阅",

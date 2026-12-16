@@ -73,6 +73,18 @@ class TestReport(unittest.TestCase):
         # 可被 json.dumps 序列化
         json.dumps(payload, ensure_ascii=False)
 
+    def test_only_active_rows_and_known_confidence_are_recommended(self):
+        result = _sample_result()
+        for item in result["items"]:
+            if item["package_id"] == "author.lonely":
+                item["active"] = False
+            if item["package_id"] == "author.missing":
+                item["candidates"][0]["confidence"] = ""
+        payload = build_json_payload(result)
+        self.assertNotIn("author.lonely", [item["packageId"] for item in payload["items"]])
+        self.assertEqual(payload["recommendations"][0]["recommended"]["confidence"], "low")
+        self.assertIn("暂无置信度 高 / 中的推荐候选", build_markdown(result))
+
     def test_json_payload_skips_disabled_items(self):
         result = audit_mods(
             [{"package_id": "author.a", "name": "A", "supported_languages": ["en"]}],

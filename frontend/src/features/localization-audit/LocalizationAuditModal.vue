@@ -10,7 +10,7 @@
           </h2>
           <div class="mx-2 min-w-0 flex-1 truncate text-xs text-text-dim">{{ gameInfoText }}</div>
           <div class="flex shrink-0 items-center gap-2">
-            <button @click="loadAudit()" :disabled="isLoading" v-tooltip="t('dialog.localization_audit.refresh', '重新体检')"
+            <button @click="loadAudit()" :disabled="busy" :aria-label="t('dialog.localization_audit.refresh', '重新体检')" v-tooltip="t('dialog.localization_audit.refresh', '重新体检')"
               class="rounded-lg border border-border-base/10 bg-bg-overlay/5 p-2 text-text-dim transition hover:text-text-main disabled:opacity-50">
               <RefreshCw class="h-4 w-4" :class="{ 'animate-spin': isLoading }" />
             </button>
@@ -40,26 +40,26 @@
               :placeholder="t('dialog.localization_audit.search_placeholder', '筛选模组名称、包 ID 或候选汉化')" />
           </div>
           <CommonSwitch mini :label="t('dialog.localization_audit.include_disabled', '含已禁用')" v-model="showDisabled" />
-          <CommonSwitch mini :label="t('dialog.localization_audit.option.allow_outdated', '允许过时汉化')" v-model="options.allowOutdatedZh"
+          <CommonSwitch mini :disabled="isQuerying || isEnabling" :label="t('dialog.localization_audit.option.allow_outdated', '允许过时汉化')" v-model="options.allowOutdatedZh"
             :description="t('dialog.localization_audit.option.allow_outdated_desc', '版本标注低于当前游戏主版本的汉化包不再提示版本不匹配。')" />
-          <CommonSwitch mini :label="t('dialog.localization_audit.option.allow_traditional', '允许仅繁中')" v-model="options.allowTraditionalOnly"
+          <CommonSwitch mini :disabled="isQuerying || isEnabling" :label="t('dialog.localization_audit.option.allow_traditional', '允许仅繁中')" v-model="options.allowTraditionalOnly"
             :description="t('dialog.localization_audit.option.allow_traditional_desc', '只有繁体中文的模组不再提示仅有繁体中文。')" />
-          <CommonSwitch mini :label="t('dialog.localization_audit.option.allow_partial', '允许疑似部分汉化')" v-model="options.allowPartialZh"
+          <CommonSwitch mini :disabled="isQuerying || isEnabling" :label="t('dialog.localization_audit.option.allow_partial', '允许疑似部分汉化')" v-model="options.allowPartialZh"
             :description="t('dialog.localization_audit.option.allow_partial_desc', '中文条目明显少于英文条目的自带中文模组不再提示疑似部分汉化。')" />
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2">
-          <button @click="queryCandidates" :disabled="isQuerying || missingActiveItems.length === 0"
+          <button @click="isQuerying ? cancelQuery() : queryCandidates()" :disabled="!isQuerying && (busy || missingActiveItems.length === 0)"
             class="flex items-center gap-1 rounded-lg bg-accent-primary/20 px-3 py-1.5 text-xs font-bold text-accent-primary transition hover:bg-accent-primary/30 disabled:cursor-not-allowed disabled:opacity-50">
             <Loader2 v-if="isQuerying" class="h-3.5 w-3.5 animate-spin" />
             <Search v-else class="h-3.5 w-3.5" />
-            {{ isQuerying ? t('dialog.localization_audit.querying', '正在查询工坊…') : t('dialog.localization_audit.query_button', '查询工坊候选（{count}）', { count: missingActiveItems.length }) }}
+            {{ isQuerying ? t('common.action.cancel', '取消') : t('dialog.localization_audit.query_button', '查询工坊候选（{count}）', { count: missingActiveItems.length }) }}
           </button>
-          <button @click="exportReport('markdown')" :disabled="isExporting || !audit"
+          <button @click="exportReport('markdown')" :disabled="busy || !audit"
             class="flex items-center gap-1 rounded-lg border border-border-base/10 bg-bg-overlay/5 px-3 py-1.5 text-xs font-bold text-text-dim transition hover:text-text-main disabled:cursor-not-allowed disabled:opacity-50">
             <FileText class="h-3.5 w-3.5" />
             {{ t('dialog.localization_audit.export_markdown', '导出 Markdown') }}
           </button>
-          <button @click="exportReport('json')" :disabled="isExporting || !audit"
+          <button @click="exportReport('json')" :disabled="busy || !audit"
             class="flex items-center gap-1 rounded-lg border border-border-base/10 bg-bg-overlay/5 px-3 py-1.5 text-xs font-bold text-text-dim transition hover:text-text-main disabled:cursor-not-allowed disabled:opacity-50">
             <Download class="h-3.5 w-3.5" />
             {{ t('dialog.localization_audit.export_json', '导出 JSON') }}
@@ -123,7 +123,7 @@
                           class="shrink-0 rounded-md border border-border-base/10 bg-bg-overlay/5 px-2 py-1 text-[0.7rem] font-bold text-text-dim transition hover:text-text-main">
                           {{ t('dialog.localization_audit.open_workshop', '打开工坊') }}
                         </button>
-                        <button @click="subscribeCandidate(candidate)" :disabled="subscribingId === candidate.workshop_id"
+                        <button @click="subscribeCandidate(candidate)" :disabled="!!subscribingId"
                           class="shrink-0 rounded-md bg-accent-primary/20 px-2 py-1 text-[0.7rem] font-bold text-accent-primary transition hover:bg-accent-primary/30 disabled:opacity-50">
                           {{ t('dialog.localization_audit.subscribe', '订阅') }}
                         </button>
@@ -132,7 +132,7 @@
                   </div>
 
                   <div v-if="canEnablePack(item)" class="flex shrink-0 flex-col items-end">
-                    <button @click="enablePack(item)" :disabled="isEnabling"
+                    <button @click="enablePack(item)" :disabled="busy"
                       class="rounded-lg bg-accent-primary/20 px-3 py-1.5 text-xs font-bold text-accent-primary transition hover:bg-accent-primary/30 disabled:opacity-50">
                       {{ t('dialog.localization_audit.enable_pack', '启用汉化包') }}
                     </button>
@@ -148,7 +148,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { DynamicScroller, DynamicScrollerItem } from 'vue-virtual-scroller'
 import { AlertTriangle, Download, FileText, Inbox, Languages, Loader2, RefreshCw, Search, X } from 'lucide-vue-next'
 import CommonModalShell from '../../shared/components/modal/CommonModalShell.vue'
@@ -158,7 +158,7 @@ import { useModStore } from '../mod/stores/modStore'
 import { useConfirmStore } from '../../shared/components/modal/confirmStore'
 import { checkResult, showUserErrorToast, toast } from '../../shared/lib/common'
 import { t } from '../../shared/i18n.js'
-import { canEnablePack, filterAuditItems, getEnablePackTargets, sortAuditItems } from './localizationAudit.js'
+import { countAuditItems, canEnablePack, filterAuditItems, getEnablePackTargets, sortAuditItems } from './localizationAudit.js'
 
 const appStore = useAppStore()
 const modStore = useModStore()
@@ -169,6 +169,10 @@ const isQuerying = ref(false)
 const isExporting = ref(false)
 const isEnabling = ref(false)
 const subscribingId = ref('')
+const busy = computed(() => isLoading.value || isQuerying.value || isEnabling.value || isExporting.value)
+let loadVersion = 0
+let queryId = ''
+let disposed = false
 const audit = ref(null)
 const activeFilter = ref('all')
 const searchQuery = ref('')
@@ -194,20 +198,25 @@ const gameInfoText = computed(() => {
   })
 })
 
+const counts = computed(() => countAuditItems(audit.value?.items || [], {
+  query: searchQuery.value,
+  showDisabled: showDisabled.value,
+}))
+
 const cards = computed(() => [
-  { key: 'all', label: t('dialog.localization_audit.card.all', '生效模组'), value: summary.value.total || 0, tone: 'text-text-main' },
-  { key: 'builtin_zh', label: t('dialog.localization_audit.category.builtin_zh', '自带中文'), value: summary.value.builtin_zh || 0, tone: 'text-accent-tip' },
-  { key: 'covered_by_pack', label: t('dialog.localization_audit.category.covered_by_pack', '已装汉化包'), value: summary.value.covered_by_pack || 0, tone: 'text-accent-primary' },
-  { key: 'localization_pack', label: t('dialog.localization_audit.category.localization_pack', '汉化包'), value: summary.value.localization_pack || 0, tone: 'text-accent-special' },
-  { key: 'missing_zh', label: t('dialog.localization_audit.category.missing_zh', '缺失汉化'), value: summary.value.missing_zh || 0, tone: 'text-accent-warning' },
-  { key: 'no_l10n', label: t('dialog.localization_audit.category.no_l10n', '无需汉化'), value: summary.value.no_l10n || 0, tone: 'text-text-dim' },
-  { key: 'has_candidates', label: t('dialog.localization_audit.card.has_candidates', '工坊有候选'), value: summary.value.has_candidates || 0, tone: 'text-accent-secondary' },
-  { key: 'with_problems', label: t('dialog.localization_audit.card.with_problems', '待处理'), value: summary.value.with_problems || 0, tone: 'text-accent-danger' },
-  { key: 'disabled', label: t('dialog.localization_audit.card.disabled', '已禁用'), value: summary.value.disabled || 0, tone: 'text-text-dim' },
+  { key: 'all', label: t('dialog.localization_audit.card.all', '全部模组'), value: counts.value.all || 0, tone: 'text-text-main' },
+  { key: 'builtin_zh', label: t('dialog.localization_audit.category.builtin_zh', '自带中文'), value: counts.value.builtin_zh || 0, tone: 'text-accent-tip' },
+  { key: 'covered_by_pack', label: t('dialog.localization_audit.category.covered_by_pack', '已装汉化包'), value: counts.value.covered_by_pack || 0, tone: 'text-accent-primary' },
+  { key: 'localization_pack', label: t('dialog.localization_audit.category.localization_pack', '汉化包'), value: counts.value.localization_pack || 0, tone: 'text-accent-special' },
+  { key: 'missing_zh', label: t('dialog.localization_audit.category.missing_zh', '缺失汉化'), value: counts.value.missing_zh || 0, tone: 'text-accent-warning' },
+  { key: 'no_l10n', label: t('dialog.localization_audit.category.no_l10n', '无需汉化'), value: counts.value.no_l10n || 0, tone: 'text-text-dim' },
+  { key: 'has_candidates', label: t('dialog.localization_audit.card.has_candidates', '工坊有候选'), value: counts.value.has_candidates || 0, tone: 'text-accent-secondary' },
+  { key: 'with_problems', label: t('dialog.localization_audit.card.with_problems', '待处理'), value: counts.value.with_problems || 0, tone: 'text-accent-danger' },
+  { key: 'disabled', label: t('dialog.localization_audit.card.disabled', '已禁用'), value: counts.value.disabled || 0, tone: 'text-text-dim' },
 ])
 
 const missingActiveItems = computed(() => (audit.value?.items || []).filter(item => (
-  item.category === 'missing_zh' && item.active && !item.disabled && item.needs_localization !== false
+  item.category === 'missing_zh' && item.active && !item.disabled && item.queryable
 )))
 
 const filteredItems = computed(() => filterAuditItems(audit.value?.items || [], {
@@ -342,20 +351,26 @@ const selectCard = (key) => {
   if (key === 'disabled') showDisabled.value = true
 }
 
+watch(showDisabled, value => {
+  if (!value && activeFilter.value === 'disabled') activeFilter.value = 'all'
+})
+
 const loadAudit = async ({ silent = false } = {}) => {
   if (!window.pywebview) return
-  if (!silent) isLoading.value = true
+  const version = ++loadVersion
+  isLoading.value = true
   try {
     const res = await window.pywebview.api.localization_audit({ ...options })
+    if (version !== loadVersion) return
     if (checkResult(res, t('check.localization_audit.load', '汉化体检'), false, { silent })) {
       const data = res.data || null
       audit.value = data ? { ...data, items: sortAuditItems(data.items || []) } : null
       if (!audit.value?.items?.some(item => (item.candidates || []).length)) lastQueryMessage.value = ''
     }
   } catch (e) {
-    if (!silent) showUserErrorToast(e, t('toast.localization_audit.load_failed', '汉化体检失败。请确认当前环境已正确扫描模组后重试。'))
+    if (!silent && version === loadVersion) showUserErrorToast(e, t('toast.localization_audit.load_failed', '汉化体检失败。请确认当前环境已正确扫描模组后重试。'))
   } finally {
-    if (!silent) isLoading.value = false
+    if (version === loadVersion) isLoading.value = false
   }
 }
 
@@ -363,24 +378,38 @@ watch(options, () => {
   void loadAudit()
 })
 
+const cancelQuery = () => {
+  if (!queryId) return
+  const id = queryId
+  queryId = ''
+  void window.pywebview.api.localization_cancel_query(id).catch(error => {
+    if (!disposed) showUserErrorToast(error, t('common.action.cancel', '取消'))
+  })
+}
+
+onBeforeUnmount(() => {
+  disposed = true
+  loadVersion++
+  cancelQuery()
+})
+
 const queryCandidates = async () => {
   if (isQuerying.value || !window.pywebview) return
   if (!missingActiveItems.value.length) return
+  const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+  queryId = id
   isQuerying.value = true
   lastQueryMessage.value = ''
   try {
-    const res = await window.pywebview.api.localization_query_candidates(null, { ...options })
-    if (res?.status === 'warning') {
-      checkResult(res, t('check.localization_audit.query_candidates', '查询工坊候选'))
-      return
-    }
+    const res = await window.pywebview.api.localization_query_candidates(null, { ...options }, id)
+    if (queryId !== id) return
     if (!checkResult(res, t('check.localization_audit.query_candidates', '查询工坊候选'))) return
     const data = res.data || {}
     const results = data.results || {}
     const items = audit.value?.items || []
     items.forEach(item => {
       const entry = results[item.package_id]
-      if (entry && Array.isArray(entry.candidates) && entry.candidates.length) item.candidates = entry.candidates
+      if (entry && Array.isArray(entry.candidates)) item.candidates = entry.candidates
     })
     if (audit.value) {
       audit.value.items = sortAuditItems(items)
@@ -392,13 +421,16 @@ const queryCandidates = async () => {
     let message = errors
       ? t('dialog.localization_audit.query_done_with_errors', '已查询 {queried} 个模组，{found} 个有候选，{errors} 个失败', { queried: entries.length, found, errors })
       : t('dialog.localization_audit.query_done', '已查询 {queried} 个模组，{found} 个有候选', { queried: entries.length, found })
-    if (data.source === 'cache') {
+    if (data.source === 'cache_fallback') {
+      message += ` · ${t('dialog.localization_audit.query_fallback', '在线搜索失败，已回退到本地工坊缓存')}`
+    } else if (data.source === 'cache') {
       message += ` · ${t('dialog.localization_audit.query_source_cache_hint', '未配置 Steam Web API Key，仅搜索本地工坊缓存')}`
     }
     lastQueryMessage.value = message
   } catch (e) {
-    showUserErrorToast(e, t('toast.localization_audit.query_failed', '查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。'))
+    if (queryId === id) showUserErrorToast(e, t('toast.localization_audit.query_failed', '查询工坊汉化候选失败。请检查网络连接、Steam Web API Key 或本地工坊缓存后重试。'))
   } finally {
+    queryId = ''
     isQuerying.value = false
   }
 }
@@ -444,6 +476,9 @@ const subscribeCandidate = async (candidate) => {
 
 const enablePack = async (item) => {
   if (isEnabling.value || !window.pywebview) return
+  const dirtyWarning = () => toast.warning(t('dialog.localization_audit.unsaved_order', '加载顺序有未保存的更改，请先保存或撤销。'))
+  if (modStore.isDirty) return dirtyWarning()
+  const baseline = { ...modStore.activeLoadVersionToken }
   const pendingPacks = getEnablePackTargets(item)
   const ids = pendingPacks.map(pack => pack.package_id).filter(Boolean)
   if (!ids.length) return
@@ -457,11 +492,14 @@ const enablePack = async (item) => {
       cancelText: t('common.action.cancel', '取消'),
     },
   )
-  if (!ok) return
+  if (!ok || disposed || busy.value) return
+  if (modStore.isDirty) return dirtyWarning()
   isEnabling.value = true
   try {
-    const res = await window.pywebview.api.localization_enable_packs(ids)
-    if (!checkResult(res, t('check.localization_audit.enable_pack', '启用汉化包'))) return
+    const res = await window.pywebview.api.localization_enable_packs(ids, baseline)
+    const success = checkResult(res, t('check.localization_audit.enable_pack', '启用汉化包'))
+    if (!success && !res?.data?.saved) return
+    if (modStore.isDirty) return dirtyWarning()
     const data = res.data || {}
     const nextActive = Array.isArray(data.active_ids) ? data.active_ids : []
     if (nextActive.length) {
@@ -471,8 +509,8 @@ const enablePack = async (item) => {
       void modStore.updateModTime?.()
     }
     void appStore.refreshModEnrichment?.({ silent: true })
-    toast.success(t('toast.localization_audit.packs_enabled', '已启用汉化包并保存加载顺序'))
-    await loadAudit({ silent: true })
+    if (success) toast.success(t('toast.localization_audit.packs_enabled', '已启用汉化包并保存加载顺序'))
+    if (!disposed) await loadAudit({ silent: true })
   } catch (e) {
     showUserErrorToast(e, t('toast.localization_audit.enable_failed', '启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。'))
   } finally {

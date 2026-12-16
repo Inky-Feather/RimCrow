@@ -1145,7 +1145,8 @@ class SteamWebAPI:
             ]
         if not bool((filters or {}).get("skip_author_profiles") or (filters or {}).get("skipAuthorProfiles")):
             items = cls._attach_author_profiles(items)
-        cls._save_online_search_summaries(items, int(time.time() * 1000))
+        if not (filters or {}).get("skip_summary_save"):
+            cls._save_online_search_summaries(items, int(time.time() * 1000))
         next_cursor = str(response.get("next_cursor") or "").strip()
         total = cls._safe_int(response.get("total"))
         return {

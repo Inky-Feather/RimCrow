@@ -23,6 +23,21 @@ export const filterAuditItems = (items, { filter = 'all', query = '', showDisabl
   })
 }
 
+export const countAuditItems = (items, options) => {
+  const counts = { all: 0, disabled: 0, with_problems: 0, has_candidates: 0 }
+  for (const item of filterAuditItems(items, { ...options, filter: 'all', showDisabled: true })) {
+    if (item.disabled) {
+      counts.disabled++
+      if (!options.showDisabled) continue
+    }
+    counts.all++
+    if (CATEGORY_FILTERS.has(item.category)) counts[item.category] = (counts[item.category] || 0) + 1
+    if (item.candidates?.length) counts.has_candidates++
+    if (item.problems?.length) counts.with_problems++
+  }
+  return counts
+}
+
 const bestCandidateRank = (item) => {
   const candidates = item?.candidates || []
   if (!candidates.length) return 3
@@ -32,7 +47,9 @@ const bestCandidateRank = (item) => {
 const bestCandidateScore = (item) => {
   const candidates = item?.candidates || []
   if (!candidates.length) return 0
-  return Math.max(...candidates.map(candidate => Number(candidate?.score) || 0))
+  const rank = bestCandidateRank(item)
+  return Math.max(...candidates.filter(candidate => (CONFIDENCE_RANK[candidate?.confidence] ?? 2) === rank)
+    .map(candidate => Number(candidate?.score) || 0))
 }
 
 // 查询完成后排序：有候选的模组排在最前（高置信度优先，其次分数），其余保持原有顺序。

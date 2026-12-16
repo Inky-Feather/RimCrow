@@ -72,10 +72,8 @@ def tokens(name: Any) -> list[str]:
 
 
 def required_tokens(name: Any) -> list[str]:
-    """候选标题中必须出现的有效词（去掉虚词；若全是虚词则退回全部词）。"""
-    all_tokens = tokens(clean_name(name))
-    required = [token for token in all_tokens if token not in REQUIRED_IGNORE]
-    return required or all_tokens
+    """候选标题中必须出现的有效词（去掉虚词）。"""
+    return [token for token in tokens(clean_name(name)) if token not in REQUIRED_IGNORE]
 
 
 def distinctive_tokens(name: Any) -> list[str]:
@@ -97,7 +95,7 @@ def primary_name(name: Any) -> str:
     primary_norm = normalize_text(primary)
     if len(primary_norm) < 5 or primary_norm == normalize_text(cleaned):
         return ""
-    if not any(token not in GENERIC_TOKENS for token in tokens(primary)):
+    if not is_queryable_name(primary):
         return ""
     return primary
 
@@ -130,14 +128,14 @@ def _phrase_in_text(phrase_raw: Any, phrase_norm: str, text_raw: Any, text_norm:
                 return True
     if len(phrase_words) == 1:
         return _token_in_text(phrase_words[0], text_raw, text_norm)
-    # 标题把名称连写（如 BigMod）时，要求名称里每个词都能按词边界命中。
+    # 标题把名称连写（如 BigMod）时，连写整体仍须满足词边界。
     if len(phrase_norm) >= 5 and phrase_norm in text_norm:
-        return all(_token_in_text(word, text_raw, text_norm) for word in phrase_words)
+        return _token_in_text(phrase_norm, text_raw, text_norm)
     return False
 
 
 def looks_like_localization(item: dict[str, Any]) -> bool:
-    text = f"{item.get('title') or item.get('name') or ''} {item.get('short_description') or ''}".lower()
+    text = f"{item.get('title') or item.get('name') or ''} {item.get('short_description') or item.get('description') or ''}".lower()
     return any(keyword in text for keyword in LOC_KEYWORDS)
 
 
@@ -192,7 +190,7 @@ def _match_level(mod_name: Any, item: dict[str, Any]) -> tuple[str, str]:
     required = required_tokens(clean_raw)
     if required and all(_token_in_text(token, title_raw, title_norm) for token in required):
         return "tokens", "medium"
-    if len(clean_norm) >= 6 and clean_norm in desc_norm:
+    if len(clean_norm) >= 6 and _phrase_in_text(clean_raw, clean_norm, item.get("short_description") or item.get("description"), desc_norm):
         return "desc", "medium"
     return "none", "low"
 
@@ -201,7 +199,7 @@ def score_candidate(mod_name: Any, mod_workshop_id: Any, item: dict[str, Any]) -
     """返回候选分数；<= 0 表示不像该模组的汉化，直接淘汰。"""
     if not isinstance(item, dict):
         return -1
-    candidate_id = str(item.get("workshop_id") or item.get("id") or "").strip()
+    candidate_id = str(item.get("workshop_id") or item.get("id") or item.get("publishedfileid") or "").strip()
     if not candidate_id:
         return -1
     if mod_workshop_id and candidate_id == str(mod_workshop_id).strip():
@@ -256,12 +254,12 @@ def rank_candidates(
         candidate_id = candidate["workshop_id"]
         if not candidate_id or candidate_id in seen or candidate_id in exclude_ids:
             continue
-        seen.add(candidate_id)
-        score = score_candidate(mod_name, mod_workshop_id, raw)
+        score = score_candidate(mod_name, mod_workshop_id, candidate)
         if score <= 0:
             continue
-        candidate["score"] = round(score, 4)
-        candidate["confidence"] = candidate_confidence(mod_name, raw)
+        seen.add(candidate_id)
+        candidate["score"] = score
+        candidate["confidence"] = candidate_confidence(mod_name, candidate)
         scored.append(candidate)
     # 先按置信度（高 → 中 → 低），再按分数、订阅数与工坊 ID。
     scored.sort(key=lambda item: (
@@ -270,6 +268,8 @@ def rank_candidates(
         -item["subscriptions"],
         item["workshop_id"],
     ))
+    for item in scored:
+        item["score"] = round(item["score"], 4)
     return scored[: max(0, max_count)]
 
 
@@ -279,6 +279,8 @@ def query_candidates_for_items(
     *,
     max_per_mod: int = 3,
     concurrency: int = 4,
+    exclude_ids: set[str] | None = None,
+    cancelled: Callable[[], bool] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """
     为缺失汉化的生效模组查询工坊候选。
@@ -287,7 +289,7 @@ def query_candidates_for_items(
     每个模组按「名称 汉化 → 名称 Chinese → 名称 中文」依次查询，命中候选即停止。
     没有语言文件（无需汉化）或名称过于通用的模组会直接跳过。
     """
-    installed_ids = {
+    installed_ids = set(exclude_ids or ()) | {
         str(item.get("workshop_id") or "").strip()
         for item in items
         if str(item.get("workshop_id") or "").strip()
@@ -306,6 +308,8 @@ def query_candidates_for_items(
         result: dict[str, Any] = {"candidates": [], "error": "", "queried": False}
         try:
             for query in build_queries(item.get("name")):
+                if cancelled and cancelled():
+                    break
                 raw_items = search_fn(query, max(20, max_per_mod * 4)) or []
                 ranked = rank_candidates(
                     item.get("name"),

@@ -755,6 +755,7 @@
       "enable_no_targets": "未指定要启用的汉化包",
       "enable_packs_failed": "启用汉化包失败。请检查目标汉化包状态、规则配置和 ModsConfig.xml 写入权限。",
       "export_failed": "导出汉化体检报告失败。请检查目标目录权限后重试。",
+      "missing_dependencies": "未保存加载顺序。请先安装并启用以下依赖：{names}",
       "no_query_targets": "没有需要查询工坊候选的缺失汉化模组",
       "packs_already_enabled": "所选汉化包已在启用列表中",
       "packs_enabled": "已启用汉化包并保存加载顺序",
@@ -2105,7 +2106,7 @@
         "outdated_allowed": "过时汉化（已允许）"
       },
       "card": {
-        "all": "生效模组",
+        "all": "全部模组",
         "disabled": "已禁用",
         "has_candidates": "工坊有候选",
         "with_problems": "待处理"
@@ -2169,13 +2170,14 @@
       "query_button": "查询工坊候选（{count}）",
       "query_done": "已查询 {queried} 个模组，{found} 个有候选",
       "query_done_with_errors": "已查询 {queried} 个模组，{found} 个有候选，{errors} 个失败",
+      "query_fallback": "在线搜索失败，已回退到本地工坊缓存",
       "query_source_cache_hint": "未配置 Steam Web API Key，仅搜索本地工坊缓存",
-      "querying": "正在查询工坊…",
       "refresh": "重新体检",
       "search_placeholder": "筛选模组名称、包 ID 或候选汉化",
       "subscribe": "订阅",
       "subscriptions": "{count} 订阅",
       "title": "模组汉化体检",
+      "unsaved_order": "加载顺序有未保存的更改，请先保存或撤销。",
       "version_unknown": "未知"
     },
     "log_panel": {

@@ -111,6 +111,25 @@ class TestLanguageScan(unittest.TestCase):
             with_optional = scan_languages(mod_dir, "1.7.5028 rev893", ["ludeon.rimworld", "some.optional.mod"])
             self.assertEqual(with_optional.zh_entries, 6)
 
+    def test_refresh_nested_files_and_empty_tar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            lang = Path(tmp) / "Languages"
+            xml = lang / "ChineseSimplified" / "Keyed" / "data.xml"
+            xml.parent.mkdir(parents=True)
+            xml.write_text("")
+            (lang / "English.tar").write_bytes(b"")
+            self.assertFalse(scan_languages(tmp).has_language_files)
+            xml.write_text("<LanguageData/>")
+            self.assertTrue(scan_languages(tmp).has_zh)
+            (Path(tmp) / "LoadFolders.xml").write_text("<loadFolders><v1.7/></loadFolders>")
+            self.assertFalse(scan_languages(tmp, "1.7").has_zh)
+
+    def test_disabled_and_empty_packs_do_not_cover(self):
+        target = {"package_id": "author.big", "name": "Big Mod", "supported_languages": ["en"]}
+        pack = {"package_id": "author.big.zh", "name": "Big Mod 汉化", "is_language_pack": True}
+        result = audit_mods([target, pack], ["author.big"], disabled_mods=[dict(pack, package_id="other.zh", supported_languages=["zh-CN"])])
+        self.assertEqual(next(i for i in result["items"] if i["active"])["category"], CATEGORY_MISSING_ZH)
+
     def test_tar_language_pack_marks_packaged(self):
         with tempfile.TemporaryDirectory() as tmp:
             mod_dir = Path(tmp) / "Mod"

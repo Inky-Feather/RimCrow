@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { canEnablePack, filterAuditItems, getEnablePackTargets, sortAuditItems } from '../src/features/localization-audit/localizationAudit.js'
+import { countAuditItems, canEnablePack, filterAuditItems, getEnablePackTargets, sortAuditItems } from '../src/features/localization-audit/localizationAudit.js'
 
 const items = [
   { package_id: 'a.mod', name: 'Big Mod', category: 'missing_zh', active: true, disabled: false, candidates: [], problems: [] },
@@ -52,4 +52,21 @@ test('sortAuditItems puts mods with candidates first, ordered by confidence then
   assert.deepEqual(sorted.map(i => i.package_id), ['high-high-score', 'high-low-score', 'medium', 'plain', 'other'])
   // 空输入与非数组输入安全
   assert.deepEqual(sortAuditItems(null), [])
+})
+
+test('card counts agree with filtered rows including inactive and disabled mods', () => {
+  for (const showDisabled of [true, false]) {
+    for (const query of ['', 'Big', '中文']) {
+      const counts = countAuditItems(items, { showDisabled, query })
+      for (const filter of ['all', 'missing_zh', 'localization_pack', 'disabled', 'has_candidates', 'with_problems']) {
+        assert.equal(counts[filter] || 0, filterAuditItems(items, { showDisabled, query, filter }).length)
+      }
+    }
+  }
+})
+
+test('a lower confidence score cannot break a high confidence tie', () => {
+  const first = { candidates: [{ confidence: 'high', score: 7 }] }
+  const second = { candidates: [{ confidence: 'high', score: 6 }, { confidence: 'medium', score: 10 }] }
+  assert.deepEqual(sortAuditItems([second, first]), [first, second])
 })

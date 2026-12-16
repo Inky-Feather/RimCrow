@@ -36,7 +36,7 @@ def _now_text() -> str:
 def build_json_payload(result: dict[str, Any]) -> dict[str, Any]:
     items = []
     for item in result.get("items") or []:
-        if item.get("disabled"):
+        if item.get("disabled") or not item.get("active"):
             continue
         items.append({
             "packageId": item.get("package_id", ""),
@@ -63,6 +63,9 @@ def build_json_payload(result: dict[str, Any]) -> dict[str, Any]:
         if item.get("category") != CATEGORY_MISSING_ZH or not candidates:
             continue
         top = candidates[0]
+        confidence = top.get("confidence")
+        if confidence not in ("high", "medium"):
+            confidence = "low"
         recommended.append({
             "targetPackageId": item["packageId"],
             "targetName": item["name"],
@@ -70,8 +73,8 @@ def build_json_payload(result: dict[str, Any]) -> dict[str, Any]:
                 "workshopId": top.get("workshop_id", ""),
                 "title": top.get("title", ""),
                 "url": top.get("url", ""),
-                "confidence": top.get("confidence", "low"),
-                "confidenceLabel": CONFIDENCE_LABELS.get(str(top.get("confidence")), "低"),
+                "confidence": confidence,
+                "confidenceLabel": CONFIDENCE_LABELS[confidence],
                 "subscriptions": top.get("subscriptions", 0),
             },
             "alternatives": candidates[1:],

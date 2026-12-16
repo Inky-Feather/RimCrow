@@ -1115,6 +1115,7 @@
       "audit_failed": "Localization audit failed. Please make sure the current environment has scanned mods, then try again.",
       "candidates_queried": "Workshop candidate search completed",
       "context_unhealthy": "The current environment is not ready; cannot run the localization audit.",
+      "missing_dependencies": "Load order unchanged. Install and enable these dependencies first: {names}",
       "enable_no_targets": "No localization pack selected to enable.",
       "enable_packs_failed": "Failed to enable localization packs. Check the pack status, rule configuration, and ModsConfig.xml write permissions.",
       "export_failed": "Failed to export the localization audit report. Check the target folder permissions and try again.",
@@ -3038,7 +3039,7 @@
         "outdated_allowed": "Outdated localization (allowed)"
       },
       "card": {
-        "all": "Active mods",
+        "all": "All mods",
         "disabled": "Disabled",
         "has_candidates": "Has candidates",
         "with_problems": "Needs attention"
@@ -3102,8 +3103,9 @@
       "query_button": "Search workshop candidates ({count})",
       "query_done": "Searched {queried} mods, {found} with candidates",
       "query_done_with_errors": "Searched {queried} mods, {found} with candidates, {errors} failed",
+      "query_fallback": "Online search failed. Switched to the local workshop cache.",
+      "unsaved_order": "Save or discard unsaved load order changes first.",
       "query_source_cache_hint": "No Steam Web API Key configured; searched the local workshop cache only",
-      "querying": "Searching workshop...",
       "refresh": "Run audit again",
       "search_placeholder": "Filter by mod name, package ID, or candidate",
       "subscribe": "Subscribe",

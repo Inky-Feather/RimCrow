@@ -28,6 +28,12 @@ class TestNameHelpers(unittest.TestCase):
         self.assertEqual(clean_name("(1.6) Simple Mod"), "Simple Mod")
         self.assertEqual(clean_name(""), "")
 
+    def test_phrase_boundaries_and_generic_names(self):
+        self.assertEqual(candidate_confidence("Big Mod", _item("1", "BigMod 汉化")), "high")
+        self.assertEqual(candidate_confidence("Fridge", _item("2", "汉化", "SuperFridge")), "low")
+        self.assertFalse(is_queryable_name("The And"))
+        self.assertTrue(rank_candidates("Big Mod", "", [{"publishedfileid": "1", "name": "Big Mod", "description": "中文"}]))
+
     def test_build_queries(self):
         self.assertEqual(
             build_queries("[KV] More Traits"),
