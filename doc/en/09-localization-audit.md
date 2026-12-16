@@ -20,7 +20,8 @@ Summary cards also act as filters:
 | Built-in Chinese | Mods with non-empty Simplified Chinese language files |
 | Covered by pack | Mods without built-in Chinese that have an installed localization pack |
 | Localization pack | Mods detected as language / localization packs themselves |
-| Missing Chinese | No Simplified Chinese and no related pack (includes Traditional-only) |
+| Missing Chinese | Has language files, but no Simplified Chinese and no related pack (includes Traditional-only) |
+| No text | Code-only, texture-only, or patch-only mods without any language files; excluded from missing counts and candidate search |
 | Has candidates | Mods with at least one workshop candidate |
 | Needs attention | Mods with any problem hint |
 | Disabled | Physically disabled mods (enable "Include disabled" or click this card) |
@@ -35,7 +36,10 @@ Each mod falls into one category:
 - **Built-in Chinese**: `Languages` contains a non-empty Simplified Chinese language folder (including `.tar` packs).
 - **Localization pack**: detected as a language / localization pack (RimCrow type flag, or a pack-like name / package ID with Chinese files).
 - **Covered by pack**: no built-in Chinese, but an associated localization pack is installed (enabled or not).
-- **Missing Chinese**: none of the above.
+- **Missing Chinese**: none of the above, and the mod has language files (English or another language).
+- **No text**: the mod has no language files at all (e.g. code libraries such as Harmony or FSharp.Core, or texture-only / patch-only mods); excluded from missing counts, pack ownership, and candidate searches.
+
+Language scanning follows RimWorld's loading rules for the mod's effective folders: when `LoadFolders.xml` exists, the version block matching the current game version is used and `IfModActive` / `IfModNotActive` conditions are applied; otherwise the root folder and the closest version subfolder (e.g. `1.7/Languages`) are scanned. Stale records whose directory no longer exists are skipped.
 
 Problem hints include:
 
@@ -61,7 +65,14 @@ The toolbar provides three relaxed options. They **only suppress the matching pr
 
 ## Workshop Candidate Search and Subscription
 
-"Search workshop candidates" tries three queries for each active mod missing Simplified Chinese: "<name> 汉化", "<name> Chinese", and "<name> 中文". Up to 3 candidates are kept per mod, ranked by relevance and subscriber count, and labeled with confidence (high / medium / low).
+"Search workshop candidates" tries three queries for each active mod missing Simplified Chinese: "<name> 汉化", "<name> Chinese", and "<name> 中文". Up to 3 candidates are kept per mod. Mods without language files ("No text") or with only generic words in their name (such as a bare `Core`) are skipped without querying.
+
+Candidate matching rules:
+
+- Full mod name in the title → high confidence (leading tags like `[KV]` or `【】` are stripped before comparing).
+- Primary name before a colon / dash in the title (e.g. `RimFridge: Now with Shelves!` → `RimFridge`), all significant words in the title, or the full mod name in the description → medium confidence.
+- A single word match is not enough, and generic words such as `core`, `mod`, `framework`, or `library` cannot qualify a match on their own (for example, `FSharp.Core` does not match `A Rim Reborn - Core ... 汉化`).
+- Candidates are ordered by confidence (high → medium → low), then score and subscribers. After a search completes, the list moves mods with candidates to the top (high confidence first).
 
 - When a Steam Web API Key is configured in settings, RimCrow's existing online workshop search (`QueryFiles`) is used.
 - Without an API key, only the local external workshop cache is searched; results may be limited and the UI shows a hint.
