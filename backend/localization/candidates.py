@@ -13,12 +13,25 @@ LOC_KEYWORDS = (
     "localization", "localisation", "本地化", "翻译", "翻譯", "语言包", "語言包",
     "language pack", "zh-cn", "zh_cn",
 )
-STOP_WORDS = {
+# 名称里的虚词：不影响「是否需要查询」，也不作为候选匹配的必需词。
+REQUIRED_IGNORE = {
     "the", "and", "for", "with", "now", "from", "this", "that", "your", "you",
-    "new", "add", "more", "mod", "mods", "update", "updated",
+    "continued",
+}
+# 过于通用的词：不能单独作为命中依据（例如 FSharp.Core 的 core 不能匹配到别的模组）。
+GENERIC_TOKENS = {
+    "mod", "mods", "core", "lib", "library", "framework", "api", "common",
+    "base", "util", "utils", "tool", "tools", "patch", "patches", "addon",
+    "module", "plugin", "pack", "data", "asset", "assets", "texture",
+    "textures", "sound", "sounds", "audio", "version", "edition", "beta",
+    "alpha", "test", "demo", "fix", "fixes", "tweak", "tweaks", "new",
+    "update", "updated", "add",
 }
 LEADING_BRACKETS_RE = re.compile(r"^\s*(?:\[[^\]]*\]|【[^】]*】|\([^)]*\)|（[^）]*）)\s*")
 TOKEN_RE = re.compile(r"[a-z0-9]{3,}|[\u4e00-\u9fff]{2,}")
+WORD_RE = re.compile(r"[a-z0-9]+|[\u4e00-\u9fff]+")
+PRIMARY_SPLIT_RE = re.compile(r"\s*[:：]\s*|\s+[-–—]\s+")
+CONFIDENCE_RANK = {"high": 0, "medium": 1, "low": 2}
 
 
 def clean_name(name: Any) -> str:
@@ -45,14 +58,82 @@ def normalize_text(value: Any) -> str:
     return "".join(ch.lower() for ch in str(value or "") if ch.isalnum() or "\u4e00" <= ch <= "\u9fff")
 
 
+def _word_tokens(value: Any) -> list[str]:
+    return WORD_RE.findall(str(value or "").lower())
+
+
 def tokens(name: Any) -> list[str]:
     result: list[str] = []
     for match in TOKEN_RE.finditer(str(name or "").lower()):
         token = match.group(0)
-        if token in STOP_WORDS or token in result:
-            continue
-        result.append(token)
+        if token not in result:
+            result.append(token)
     return result
+
+
+def required_tokens(name: Any) -> list[str]:
+    """候选标题中必须出现的有效词（去掉虚词；若全是虚词则退回全部词）。"""
+    all_tokens = tokens(clean_name(name))
+    required = [token for token in all_tokens if token not in REQUIRED_IGNORE]
+    return required or all_tokens
+
+
+def distinctive_tokens(name: Any) -> list[str]:
+    """去掉通用词后的特征词；没有特征词说明名字太泛，不适合自动查工坊。"""
+    return [token for token in required_tokens(name) if token not in GENERIC_TOKENS]
+
+
+def is_queryable_name(name: Any) -> bool:
+    return bool(distinctive_tokens(name))
+
+
+def primary_name(name: Any) -> str:
+    """取冒号/短横线前的主标题（如 "RimFridge: Now with Shelves!" → "RimFridge"）。"""
+    cleaned = clean_name(name)
+    parts = PRIMARY_SPLIT_RE.split(cleaned, maxsplit=1)
+    if len(parts) < 2:
+        return ""
+    primary = parts[0].strip()
+    primary_norm = normalize_text(primary)
+    if len(primary_norm) < 5 or primary_norm == normalize_text(cleaned):
+        return ""
+    if not any(token not in GENERIC_TOKENS for token in tokens(primary)):
+        return ""
+    return primary
+
+
+def _is_cjk(text: str) -> bool:
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+
+def _token_in_text(token: Any, text_raw: Any, text_norm: str) -> bool:
+    token_text = str(token or "").strip().lower()
+    token_norm = normalize_text(token_text)
+    if not token_norm or not text_norm:
+        return False
+    if _is_cjk(token_text):
+        return token_norm in text_norm
+    if token_norm not in text_norm:
+        return False
+    # 英文/数字词按词边界匹配，避免 core 命中 score、mod 命中 modification。
+    return re.search(rf"(?<![a-z0-9]){re.escape(token_norm)}(?![a-z0-9])", str(text_raw or "").lower()) is not None
+
+
+def _phrase_in_text(phrase_raw: Any, phrase_norm: str, text_raw: Any, text_norm: str) -> bool:
+    if not phrase_norm or not text_norm:
+        return False
+    phrase_words = _word_tokens(phrase_raw)
+    text_words = _word_tokens(text_raw)
+    if phrase_words and len(phrase_words) <= len(text_words):
+        for index in range(len(text_words) - len(phrase_words) + 1):
+            if text_words[index:index + len(phrase_words)] == phrase_words:
+                return True
+    if len(phrase_words) == 1:
+        return _token_in_text(phrase_words[0], text_raw, text_norm)
+    # 标题把名称连写（如 BigMod）时，要求名称里每个词都能按词边界命中。
+    if len(phrase_norm) >= 5 and phrase_norm in text_norm:
+        return all(_token_in_text(word, text_raw, text_norm) for word in phrase_words)
+    return False
 
 
 def looks_like_localization(item: dict[str, Any]) -> bool:
@@ -87,6 +168,35 @@ def normalize_candidate(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _match_level(mod_name: Any, item: dict[str, Any]) -> tuple[str, str]:
+    """
+    返回 (level, confidence)：
+    - full：完整名称出现在标题（高）
+    - primary：冒号/短横线前的主名称出现在标题（中）
+    - tokens：所有有效词都出现在标题（中）
+    - desc：完整名称出现在简介（中）
+    - none：不匹配
+    """
+    clean_raw = clean_name(mod_name)
+    clean_norm = normalize_text(clean_raw)
+    if not clean_norm:
+        return "none", "low"
+    title_raw = str(item.get("title") or item.get("name") or "")
+    title_norm = normalize_text(title_raw)
+    desc_norm = normalize_text(item.get("short_description") or item.get("description"))
+    if _phrase_in_text(clean_raw, clean_norm, title_raw, title_norm):
+        return "full", "high"
+    primary = primary_name(clean_raw)
+    if primary and _phrase_in_text(primary, normalize_text(primary), title_raw, title_norm):
+        return "primary", "medium"
+    required = required_tokens(clean_raw)
+    if required and all(_token_in_text(token, title_raw, title_norm) for token in required):
+        return "tokens", "medium"
+    if len(clean_norm) >= 6 and clean_norm in desc_norm:
+        return "desc", "medium"
+    return "none", "low"
+
+
 def score_candidate(mod_name: Any, mod_workshop_id: Any, item: dict[str, Any]) -> float:
     """返回候选分数；<= 0 表示不像该模组的汉化，直接淘汰。"""
     if not isinstance(item, dict):
@@ -98,51 +208,35 @@ def score_candidate(mod_name: Any, mod_workshop_id: Any, item: dict[str, Any]) -
         return -1
     if not looks_like_localization(item):
         return -1
-    title = normalize_text(item.get("title") or item.get("name"))
-    desc = normalize_text(item.get("short_description") or item.get("description"))
     clean_raw = clean_name(mod_name)
-    clean = normalize_text(clean_raw)
-    if not clean or not title:
+    clean_norm = normalize_text(clean_raw)
+    title_norm = normalize_text(item.get("title") or item.get("name"))
+    if not clean_norm or not title_norm:
         return -1
-
-    if clean in title or (len(clean) >= 6 and clean in desc):
-        score = 6.0
-    else:
-        # 搜索词已由工坊搜索做过文本匹配；这里只要求至少一个有效词命中标题。
-        words = tokens(clean_raw)
-        if not words:
-            return -1
-        in_title = sum(1 for token in words if normalize_text(token) in title)
-        in_desc = sum(1 for token in words if normalize_text(token) in desc)
-        if not (in_title + in_desc >= 1 if len(words) == 1 else in_title >= 1):
-            return -1
-        score = 2.0 + in_title + 0.5 * in_desc
-
-    if title.startswith(clean):
+    if not distinctive_tokens(clean_raw):
+        return -1
+    level, _confidence = _match_level(mod_name, item)
+    if level == "none":
+        return -1
+    score = {"full": 6.0, "primary": 4.0, "tokens": 3.0, "desc": 2.5}[level]
+    title_raw = str(item.get("title") or item.get("name") or "")
+    title_lower = title_raw.lower()
+    if title_norm.startswith(clean_norm):
         score += 1
     subscriptions = item_subscriptions(item)
     if subscriptions > 0:
         score += min(3.0, math.log10(subscriptions + 1))
-    lower_title = str(item.get("title") or item.get("name") or "").lower()
-    if any(keyword in lower_title for keyword in ("汉化", "漢化", "中文", "chinese")):
+    if any(keyword in title_lower for keyword in ("汉化", "漢化", "中文", "chinese")):
         score += 1
     return score
 
 
 def candidate_confidence(mod_name: Any, item: dict[str, Any]) -> str:
-    """标题含完整模组名 = high；至少一半有效词命中标题 = medium；否则 low。"""
+    """完整名称命中标题 = high；主名称/全部有效词/简介命中 = medium；否则 low。"""
     if not isinstance(item, dict):
         return "low"
-    clean_raw = clean_name(mod_name)
-    title = normalize_text(item.get("title") or item.get("name"))
-    clean = normalize_text(clean_raw)
-    if clean and clean in title:
-        return "high"
-    words = tokens(clean_raw)
-    in_title = sum(1 for token in words if normalize_text(token) in title)
-    if words and in_title >= max(1, math.ceil(len(words) / 2.0)):
-        return "medium"
-    return "low"
+    _level, confidence = _match_level(mod_name, item)
+    return confidence
 
 
 def rank_candidates(
@@ -169,7 +263,13 @@ def rank_candidates(
         candidate["score"] = round(score, 4)
         candidate["confidence"] = candidate_confidence(mod_name, raw)
         scored.append(candidate)
-    scored.sort(key=lambda item: (-item["score"], -item["subscriptions"], item["workshop_id"]))
+    # 先按置信度（高 → 中 → 低），再按分数、订阅数与工坊 ID。
+    scored.sort(key=lambda item: (
+        CONFIDENCE_RANK.get(item["confidence"], 2),
+        -item["score"],
+        -item["subscriptions"],
+        item["workshop_id"],
+    ))
     return scored[: max(0, max_count)]
 
 
@@ -185,6 +285,7 @@ def query_candidates_for_items(
 
     search_fn(query, limit) 返回工坊条目列表（RimCrow 的工坊搜索或缓存搜索）；
     每个模组按「名称 汉化 → 名称 Chinese → 名称 中文」依次查询，命中候选即停止。
+    没有语言文件（无需汉化）或名称过于通用的模组会直接跳过。
     """
     installed_ids = {
         str(item.get("workshop_id") or "").strip()
@@ -193,7 +294,11 @@ def query_candidates_for_items(
     }
     targets = [
         item for item in items
-        if item.get("category") == CATEGORY_MISSING_ZH and item.get("active") and not item.get("disabled")
+        if item.get("category") == CATEGORY_MISSING_ZH
+        and item.get("active")
+        and not item.get("disabled")
+        and item.get("needs_localization", True)
+        and is_queryable_name(item.get("name"))
     ]
 
     def query_one(item: dict[str, Any]) -> tuple[str, dict[str, Any]]:
