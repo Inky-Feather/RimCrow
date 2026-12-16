@@ -3048,6 +3048,7 @@
         "covered_by_pack": "Covered by pack",
         "localization_pack": "Localization pack",
         "missing_zh": "Missing Chinese",
+        "no_l10n": "No text",
         "official": "Official"
       },
       "confidence": {
@@ -3062,7 +3063,7 @@
       "export_json": "Export JSON",
       "export_markdown": "Export Markdown",
       "game_info": "Game version: {version} (major {major}) · {total} active mods",
-      "help": "Runs a read-only audit on the current environment's mod scan: identifies mods with built-in Simplified Chinese, mods covered by installed localization packs, Traditional Chinese only, possibly partial translations, and missing Chinese, then lets you search workshop candidate packs, subscribe to candidates, or enable installed but inactive packs with one click.\nThe relaxed options only suppress the matching problem hints; they do not change mod categories and apply to this audit only.\nLocalization packs are linked to target mods by dependencies and ownership inference first, then by name or package ID containment; when multiple enabled packs exist, the last loaded one takes effect.",
+      "help": "Runs a read-only audit on the current environment's mod scan: identifies mods with built-in Simplified Chinese, mods covered by installed localization packs, Traditional Chinese only, possibly partial translations, and missing Chinese, then lets you search workshop candidate packs, subscribe to candidates, or enable installed but inactive packs with one click.\nCode-only, texture-only, or patch-only mods without language files are classified as \"No text\" and are excluded from missing-translation counts and workshop candidate searches.\nThe relaxed options only suppress the matching problem hints; they do not change mod categories and apply to this audit only.\nLocalization packs are linked to target mods by dependencies and ownership inference first, then by name or package ID containment; when multiple enabled packs exist, the last loaded one takes effect.",
       "include_disabled": "Include disabled",
       "join_more": "{names} and {count} more",
       "list_count": "{count} mods",
@@ -3074,6 +3075,7 @@
         "missing": "Missing Simplified Chinese",
         "more_disabled": "{count} installed but not enabled",
         "more_enabled": "{count} more enabled",
+        "no_l10n": "No language files found · no translation needed",
         "official": "Official content · Built-in Simplified Chinese",
         "pack_disabled": "Localization pack installed but not enabled: {packs}",
         "pack_targets": "Language pack → {targets}",

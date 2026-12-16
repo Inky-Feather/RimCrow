@@ -3048,7 +3048,8 @@
         "covered_by_pack": "[UNTRANSLATED] 已装汉化包",
         "localization_pack": "[UNTRANSLATED] 汉化包",
         "missing_zh": "[UNTRANSLATED] 缺失汉化",
-        "official": "[UNTRANSLATED] 官方"
+        "official": "[UNTRANSLATED] 官方",
+        "no_l10n": "[UNTRANSLATED] 无需汉化"
       },
       "confidence": {
         "high": "[UNTRANSLATED] 高",
@@ -3078,7 +3079,8 @@
         "pack_disabled": "[UNTRANSLATED] 汉化包已安装但未启用：{packs}",
         "pack_targets": "[UNTRANSLATED] 语言包 → {targets}",
         "pack_unmatched": "[UNTRANSLATED] 语言包 · 未匹配到原模组",
-        "traditional": "[UNTRANSLATED] 另有繁中"
+        "traditional": "[UNTRANSLATED] 另有繁中",
+        "no_l10n": "[UNTRANSLATED] 未发现语言文件 · 无需汉化"
       },
       "open_workshop": "[UNTRANSLATED] 打开工坊",
       "option": {
