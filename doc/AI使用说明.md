@@ -1,6 +1,6 @@
 # RimCrow MCP 助手 — AI 操作手册
 
-> **分支与验证范围**：本文档属于贡献分支 `feat/mcp-server`（用于向上游 `Inky-Feather/RimCrow` 提交 PR 评审，不是上游发布版，不随附官方预编译包）。分支在 1.7 适配基础上内置 MCP Server（22 个工具，stdio 传输）；已在 Windows + RimWorld 1.7.5041 上验证 stdio 冒烟与隔离副本的只读工具调用，写入类仅自动化测试/临时副本验证；辅助工具模组的实时事件桥未在 1.7 实机验证，macOS / Linux 未验证。详见 [MCP 接口说明](./MCP接口说明.md)。
+> **分支与验证范围**：本文档属于贡献分支 `feat/rimworld-1.7-mcp`（在 RimWorld 1.7 适配基础上集成内置 MCP Server；用于向上游 `Inky-Feather/RimCrow` 提交 PR 评审，不是上游发布版，不随附官方预编译包）。分支内置 MCP Server（22 个工具，stdio 传输）；已在 Windows + RimWorld 1.7.5041 上验证 stdio 冒烟与隔离副本的只读工具调用，写入类仅自动化测试/临时副本验证；辅助工具模组的实时事件桥未在 1.7 实机验证，macOS / Linux 未验证。详见 [MCP 接口说明](./MCP接口说明.md)。
 >
 > **用法**:把本文档内容完整发给你的 AI 助手。如果助手支持 MCP 工具调用(MCP 客户端),它会自动获得 `mcp__rimcrow__*` 工具,按本文档规则帮你管理 RimWorld 模组。
 >

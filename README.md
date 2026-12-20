@@ -10,13 +10,15 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 
 ## 分支提交说明
 
-> 本仓库当前作为**功能分支 `feat/mcp-server`** 提交给上游评审，在 1.7 适配基础上新增内置 MCP Server，不随附官方预编译发布包。
+> 本仓库当前作为**功能分支 `feat/rimworld-1.7-mcp`** 提交给上游评审，在 RimWorld 1.7（Waylith）适配基础上集成内置 MCP Server，不是上游正式发布版，也不随附官方预编译发布包。
 
-- **基线**：上游 `Inky-Feather/RimCrow` 的 `main`（`9074060`），并已合并 RimWorld 1.7（Waylith）适配：Waylith `Player.log` 解析、版本兼容继承口径统一、`get_initial_data` 健康状态口径修正、版本号 `0.24.20`。
-- **本分支新增**：内置 MCP Server（`backend/mcp_server.py`，stdio 传输，22 个工具，含只读、写与高风险分级）及 [MCP 接口说明](./doc/MCP接口说明.md)、[AI 使用说明](./doc/AI使用说明.md)。
-- **提交范围**：MCP Server、使用/接口文档与对应测试，以及同步过来的 1.7 适配与测试；不包含打包产物、大版本升级或跨平台 1.7 适配。
-- **验证结论**：Windows 上以 RimWorld 1.7.5041 做过自动化测试、隔离副本启动与桌面 GUI 冒烟；MCP 侧完成 22 工具列举、stdio 冒烟、隔离沙箱真实 1.7 数据只读验证。辅助工具模组的实时事件桥未在 1.7 实机验证，macOS / Linux 未验证。详见 [MCP 接口说明](./doc/MCP接口说明.md) 与下方 [RimWorld 1.7（Waylith）适配状态](#rimworld-17waylith适配状态)。
-- **如何试用**：按 [分支开发与本地运行](#分支开发与本地运行) 从源码运行；外部 CLI / AI Agent 接入见 [AI 使用说明](./doc/AI使用说明.md) 与 [MCP 接口说明](./doc/MCP接口说明.md)。只想稳定使用模组管理器时，请使用 [上游发布版与升级参考](#上游发布版与升级参考)；上游发布包**不包含**本分支改动。
+- **基线**：上游 `Inky-Feather/RimCrow` 的 `main`（`9074060`）。本分支在其上集成 RimWorld 1.7（Waylith）适配与内置 MCP Server。
+- **本分支内容**：
+  - RimWorld 1.7（Waylith）适配：Waylith `Player.log` 解析、版本兼容继承口径统一、`get_initial_data` 健康状态口径修正，版本号 `0.24.20`。
+  - 内置 MCP Server（`backend/mcp_server.py`，stdio 传输，22 个工具，含只读、写与高风险分级）及 [MCP 接口说明](./doc/MCP接口说明.md)、[AI 使用说明](./doc/AI使用说明.md)。
+- **提交范围**：1.7 适配与内置 MCP Server、对应测试和文档；不包含发布打包产物、辅助工具模组、跨平台 1.7 适配或大版本升级。
+- **验证结论**：Windows 上以 RimWorld 1.7.5041 做过自动化测试、隔离副本启动与桌面 GUI 冒烟；MCP 侧完成 22 工具列举、stdio 冒烟、隔离沙箱真实 1.7 数据上的只读工具验证。辅助工具模组的实时事件桥未在 1.7 实机验证，macOS / Linux 未验证。详见 [MCP 接口说明](./doc/MCP接口说明.md) 与下方 [RimWorld 1.7（Waylith）适配状态](#rimworld-17waylith适配状态)。
+- **如何试用**：按 [分支开发与本地运行](#分支开发与本地运行) 从源码运行本分支；外部 CLI / AI Agent 接入见 [AI 使用说明](./doc/AI使用说明.md) 与 [MCP 接口说明](./doc/MCP接口说明.md)。只想稳定使用模组管理器时，请使用 [上游发布版与升级参考](#上游发布版与升级参考)；上游发布包**不包含**本分支改动。
 - **如何提交**：将本分支推送到贡献者 fork 后向上游 `main` 发起 Pull Request，不直接推送上游 `main` 或 `dev`。
 
 ## 阅读导航
@@ -45,13 +47,13 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 - **Windows：已验证（1.7.5041）**。
   - 后端：支持定位并解析 Waylith 引擎新格式的 `Player.log`（含元信息头、时间戳、级别、堆栈与错误分类）；规则判定、导入校验与工坊筛选统一采用「精确匹配优先，最近较低版本继承」口径，避免仅声明支持 1.6 的模组在 1.7 下被误判为不兼容。
   - 实机 / GUI 冒烟：在隔离副本中通过桌面界面新建独立临时 profile，启动 RimWorld 1.7.5041 到主菜单；管理器自动进入静默页，游戏日志入口能读取到新生成的 1.7 `Player.log`（含时间戳、级别与堆栈）。`get_initial_data` 顶层 `data.context_healthy` 与当前档案健康状态保持一致。
-  - 验证渠道：隔离副本 + 临时 profile / 临时数据；MCP 的只读工具在隔离沙箱的真实 1.7 数据副本上验证，写入类工具仅在自动化测试与临时副本中验证，未在发布包或用户真实档案上执行写入测试。MCP 侧详见 [MCP 接口说明](./doc/MCP接口说明.md)。
+  - 验证渠道：隔离副本 + 临时 profile / 临时数据；MCP 只读工具在隔离沙箱的真实 1.7 数据副本上验证，写入类工具仅在自动化测试与临时副本中验证，未在发布包或用户真实档案上执行写入测试。MCP 侧详见 [MCP 接口说明](./doc/MCP接口说明.md)。
 - **macOS / Linux：未验证**。尚未取得这两个平台的 RimWorld 1.7 样本，1.7 相关路径与日志适配未在这两个平台验证，不承诺支持。
 - **已知限制**：
   - 辅助工具模组的实时日志流（`RimCrow_Realtime.log` 的 JSONL 事件桥）未做 1.7 实机验证，因为辅助工具模组未随主仓提供；已验证的是日志页读取新生成的 `Player.log` 及其解析结果，以及 MCP 通过 `wait_event` / `read_logs` 的协议层测试。
   - `-savedatafolder`：1.7.5041 实测对 `Config`、`HardwareProfile`、`ShaderCache`、`Saves` 生效（不污染默认存档目录），但 Waylith 的 `Player.log` 仍写入默认的 `AppData/LocalLow/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log`，不会跟随自定义档案目录；日志采集仍应读取默认日志位置。
   - `-popupwindow`：实测 1.7.5041 携带该参数可正常启动并写出日志，但未对窗口边框/全屏效果做视觉验证；不宣称 1.7 原生支持无边框，界面文案与默认参数保持原样。
-  - 本分支只通过源码方式验证，未重新生成、签名或验证冻结的发布包；打包脚本沿用上游流程。
+  - 本分支不随附官方预编译发布包；打包脚本沿用上游流程，本地自行构建的产物仅用于评审测试，不作为上游官方发布包分发。
 
 ## 主要功能
 
@@ -72,7 +74,7 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 
 ## 上游发布版与升级参考
 
-以下下载渠道与发布包属于上游 `Inky-Feather/RimCrow`，用于稳定使用或作为本分支的对照基线。**本分支 `feat/mcp-server` 不发布自己的官方安装包，上游现有发布包也不包含本分支的 1.7 适配改动与 MCP Server**；需要试用请按 [分支开发与本地运行](#分支开发与本地运行) 从源码运行或自行构建。
+以下下载渠道与发布包属于上游 `Inky-Feather/RimCrow`，用于稳定使用或作为本分支的对照基线。**本分支 `feat/rimworld-1.7-mcp` 不发布自己的官方安装包，上游现有发布包也不包含本分支的 1.7 适配改动与 MCP Server**；需要试用请按 [分支开发与本地运行](#分支开发与本地运行) 从源码运行或自行构建。
 
 不参与开发时，建议直接使用上游发布版，不需要配置 Python、Node.js 或前端构建环境。
 
@@ -152,13 +154,13 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 
 | 分支 | 定位 |
 | --- | --- |
-| `feat/mcp-server`（本分支） | 在 RimWorld 1.7（Waylith）适配基础上新增内置 MCP Server 的贡献分支，基线为上游 `main` 的 `9074060`（已合并 1.7 适配），用于向上游发起 Pull Request。 |
+| `feat/rimworld-1.7-mcp`（本分支） | 在 RimWorld 1.7（Waylith）适配基础上集成内置 MCP Server 的贡献分支，基于上游 `main` 的 `9074060`，用于向上游发起 Pull Request。 |
 | 上游 `main` | 跟随上游发布打包和存档节点的稳定基线，不等于本分支内容。 |
 | 上游 `dev` | 上游最新开发分支；向本分支补充代码时如遇冲突，可参考 `dev` 的最新实现，但不要直接合并进上游分支。 |
 
 - 本分支的评审入口是上方的 [分支提交说明](#分支提交说明)；提交前请确认 `git status` 干净、后端 `pytest`、前端版本兼容测试与 MCP 冒烟通过。
 - 普通用户优先使用上游发布版；本分支没有官方预编译包，直接从源码运行或自行打包仅用于评审和试用 1.7 适配与 MCP Server。
-- 本分支在 1.7 适配之外新增 MCP Server（`backend/mcp_server.py`、`scripts/smoke_mcp.py`、`tests/test_mcp_server.py` 及 MCP / AI 文档），不包含辅助工具模组或跨平台 1.7 适配，请不要把其它分支或本地未提交改动混入 PR。
+- 本分支包含 1.7 适配与内置 MCP Server（`backend/mcp_server.py`、`scripts/smoke_mcp.py`、`tests/test_mcp_server.py` 及 MCP / AI 文档），不包含辅助工具模组或跨平台 1.7 适配，请不要把其它分支或本地未提交改动混入 PR。
 
 ### 技术栈
 
@@ -181,13 +183,13 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 
 ### 获取本分支源码
 
-本分支向上游提交前，源码位于贡献者 fork 的 `feat/mcp-server` 分支；从上游仓库无法直接检出该分支时，请把下面的 `<fork 地址>` 换成实际提交 PR 的 fork 地址：
+本分支向上游提交前，源码位于贡献者 fork 的 `feat/rimworld-1.7-mcp` 分支；从上游仓库无法直接检出该分支时，请把下面的 `<fork 地址>` 换成实际提交 PR 的 fork 地址：
 
 ```powershell
 git clone --recurse-submodules <fork 地址>
 cd RimCrow
-git fetch origin feat/mcp-server
-git switch feat/mcp-server
+git fetch origin feat/rimworld-1.7-mcp
+git switch feat/rimworld-1.7-mcp
 ```
 
 如果只需要对照上游稳定分支，可克隆 `https://github.com/Inky-Feather/RimCrow` 并切到 `main`；不要基于上游 `main` 直接开发本分支的新改动，也不要把本分支的提交推送到上游 `main`。
@@ -323,7 +325,7 @@ uv run pytest -q tests/test_game_logs_waylith.py tests/test_version_compat.py te
 
 # 前端：版本兼容 / 生效版本选择
 cd frontend
-node --test tests/versionCompat.test.mjs
+node --test --experimental-loader ./tests/esm-loader.mjs tests/versionCompat.test.mjs
 ```
 
 说明：完整测试套件中若出现与 1.7 适配无关的既有失败（例如打包脚本相关的平台 / 环境用例），请在 PR 中如实说明，不要通过修改断言让测试变绿。
@@ -427,7 +429,7 @@ uv run python scripts/locale_workfile.py <workfile> --import
 
 ## 打包（自行构建，非本分支交付物）
 
-本分支不附带官方发布包，也未重新验证冻结产物；下面的上游打包脚本仅作为自行构建参考。构建产物只用于本地评审 / 测试，不要当作上游官方发布包分发。
+本分支不附带官方预编译发布包；下面的上游打包脚本仅作为本地自行构建参考。自行构建产物只用于评审 / 测试，不要当作上游官方发布包分发。
 
 ### PyInstaller
 

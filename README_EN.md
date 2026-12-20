@@ -12,12 +12,14 @@ RimCrow, formerly RimModManager, is a desktop mod manager for **RimWorld**. It b
 
 ## Branch Submission Notice
 
-> This repository is currently submitted as a **feature branch, `feat/mcp-server`**, for upstream review. It adds a built-in MCP Server on top of RimWorld 1.7 (Waylith) adaptation and does **not** ship an official prebuilt package.
+> This repository is currently submitted as a **feature branch, `feat/rimworld-1.7-mcp`**, for upstream review. It integrates a built-in MCP Server on top of RimWorld 1.7 (Waylith) adaptation. It is **not** an upstream release and does **not** ship an official prebuilt package.
 
-- **Base:** upstream `Inky-Feather/RimCrow` `main` (`9074060`), with RimWorld 1.7 (Waylith) adaptation merged in: parsing the Waylith `Player.log` format, unifying version-compatibility inheritance, fixing the `get_initial_data` health field, and version `0.24.20`.
-- **Added by this branch:** a built-in MCP Server (`backend/mcp_server.py`, stdio transport, 22 tools with read-only / write / high-risk tiers), plus [MCP Interface Reference (Chinese)](./doc/MCP接口说明.md) and [AI Usage Guide (Chinese)](./doc/AI使用说明.md).
-- **Scope:** MCP Server, MCP / AI documentation and tests, together with the synced 1.7 adaptation. It does not include packaged artifacts, a major version bump, or cross-platform 1.7 adaptation.
-- **Verification:** Automated tests, an isolated-copy launch, and a desktop GUI smoke test were performed on Windows with RimWorld 1.7.5041. On the MCP side, the 22-tool listing, stdio smoke test, and read-only tools against an isolated sandbox copy of real 1.7 data passed. The helper tool mod's real-time event bridge was not live-tested on 1.7, and macOS / Linux are unverified. See the [MCP Interface Reference](./doc/MCP接口说明.md) (Chinese) and [RimWorld 1.7 (Waylith) Status](#rimworld-17-waylith-status) for details.
+- **Base:** upstream `Inky-Feather/RimCrow` `main` (`9074060`). This branch integrates RimWorld 1.7 (Waylith) adaptation with a built-in MCP Server.
+- **What this branch contains:**
+  - RimWorld 1.7 (Waylith) adaptation: parsing the Waylith `Player.log` format, unifying version-compatibility inheritance, fixing the `get_initial_data` health field, and version `0.24.20`.
+  - A built-in MCP Server (`backend/mcp_server.py`, stdio transport, 22 tools with read-only / write / high-risk tiers), plus the [MCP Interface Reference](./doc/MCP接口说明.md) and [AI Usage Guide](./doc/AI使用说明.md) (both Chinese).
+- **Scope:** 1.7 adaptation and the built-in MCP Server, with their tests and documentation. It does not include packaged release artifacts, the helper tool mod, cross-platform 1.7 adaptation, or a major version bump.
+- **Verification:** Automated tests, an isolated-copy launch, and a desktop GUI smoke test were performed on Windows with RimWorld 1.7.5041. On the MCP side, the 22-tool listing, stdio smoke test, and read-only tools against an isolated sandbox copy of real 1.7 data passed. The helper tool mod's real-time event bridge was not live-tested on 1.7, and macOS / Linux are unverified. See the [MCP Interface Reference](./doc/MCP接口说明.md) and [RimWorld 1.7 (Waylith) Status](#rimworld-17-waylith-status) for details.
 - **Try it:** run this branch from source as described in [Development on This Branch](#development-on-this-branch); for CLI / AI Agent integration see the [MCP Interface Reference](./doc/MCP接口说明.md) and [AI Usage Guide](./doc/AI使用说明.md) (both Chinese). For normal use, use the [Upstream Releases and Upgrades](#upstream-releases-and-upgrades) instead; upstream release packages do **not** contain this branch's changes.
 - **Submit it:** push this branch to a contributor fork and open a Pull Request against upstream `main`. Do not push directly to upstream `main` or `dev`.
 
@@ -54,7 +56,7 @@ Chinese docs are the primary source of truth. English docs are maintained as pai
   - The helper tool mod's real-time log stream (JSONL event bridge for `RimCrow_Realtime.log`) was not live-tested on 1.7 because the helper tool mod is not shipped in the main repository. What was verified is reading and parsing the newly generated `Player.log` in the log page, plus protocol-level MCP tests for `wait_event` / `read_logs`.
   - `-savedatafolder`: on 1.7.5041 it redirects `Config`, `HardwareProfile`, `ShaderCache`, and `Saves` (leaving the default save folder untouched), but Waylith still writes `Player.log` to the default `AppData/LocalLow/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log`; log collection must keep reading the default log location.
   - `-popupwindow`: launching 1.7.5041 with this argument and producing a log works, but window borders / fullscreen appearance were not visually verified; this branch does not claim native borderless support on 1.7.
-  - Only running from source was verified. No frozen release build was rebuilt, signed, or verified; the packaging scripts remain the upstream reference.
+  - This branch ships no official prebuilt release package. The upstream packaging scripts remain available for local self-builds only; locally built artifacts are for review and testing and must not be presented as official upstream releases.
 
 ## Main Features
 
@@ -74,7 +76,7 @@ Chinese docs are the primary source of truth. English docs are maintained as pai
 
 ## Upstream Releases and Upgrades
 
-The download channels and release packages below belong to upstream `Inky-Feather/RimCrow` and are useful for normal use or as a baseline. **This branch, `feat/mcp-server`, does not publish its own official installer, and existing upstream packages do not include this branch's 1.7 adaptation or MCP Server.** To try the changes, run from source as described in [Development on This Branch](#development-on-this-branch) or build it yourself.
+The download channels and release packages below belong to upstream `Inky-Feather/RimCrow` and are useful for normal use or as a baseline. **This branch, `feat/rimworld-1.7-mcp`, does not publish its own official installer, and existing upstream packages do not include this branch's 1.7 adaptation or MCP Server.** To try this branch, run from source as described in [Development on This Branch](#development-on-this-branch) or build it yourself.
 
 If you only want to use RimCrow, download an upstream release build instead of running from source.
 
@@ -107,23 +109,23 @@ If you only want to use RimCrow, download an upstream release build instead of r
 
 | Branch | Purpose |
 | --- | --- |
-| `feat/mcp-server` (this branch) | Contribution branch adding a built-in MCP Server on top of RimWorld 1.7 (Waylith) adaptation; based on upstream `main` at `9074060` with the 1.7 adaptation merged, intended for an upstream Pull Request. |
+| `feat/rimworld-1.7-mcp` (this branch) | Contribution branch integrating a built-in MCP Server on top of RimWorld 1.7 (Waylith) adaptation, based on upstream `main` at `9074060`, intended for an upstream Pull Request. |
 | upstream `main` | Stable baseline following upstream releases; it does not contain this branch's changes. |
 | upstream `dev` | Upstream active development branch. Use it only as a reference when resolving conflicts; do not merge into upstream branches from here. |
 
-- The review entry point is [Branch Submission Notice](#branch-submission-notice). Before submitting, make sure `git status` is clean and the backend tests, frontend version-compatibility tests, and MCP smoke tests pass.
+- The review entry point is [Branch Submission Notice](#branch-submission-notice). Before submitting, make sure `git status` is clean, the backend tests, frontend version-compatibility tests, and MCP smoke tests pass.
 - This branch has no official prebuilt package. Running from source or building locally is only for reviewing and trying the 1.7 adaptation and MCP Server.
-- On top of the 1.7 adaptation, this branch adds the MCP Server (`backend/mcp_server.py`, `scripts/smoke_mcp.py`, `tests/test_mcp_server.py`, and the MCP / AI docs). It does not include helper tool mods or cross-platform 1.7 adaptation. Do not mix other branches or uncommitted local changes into the PR.
+- This branch contains the 1.7 adaptation and the built-in MCP Server (`backend/mcp_server.py`, `scripts/smoke_mcp.py`, `tests/test_mcp_server.py`, and the MCP / AI docs). It does not include helper tool mods or cross-platform 1.7 adaptation. Do not mix other branches or uncommitted local changes into the PR.
 
 ### Get the Source
 
-Before the branch is merged upstream, it lives in the contributor's fork as `feat/mcp-server`. Replace `<fork-url>` with the fork that hosts the Pull Request:
+Before the branch is merged upstream, it lives in the contributor's fork as `feat/rimworld-1.7-mcp`. Replace `<fork-url>` with the fork that hosts the Pull Request:
 
 ```powershell
 git clone --recurse-submodules <fork-url>
 cd RimCrow
-git fetch origin feat/mcp-server
-git switch feat/mcp-server
+git fetch origin feat/rimworld-1.7-mcp
+git switch feat/rimworld-1.7-mcp
 ```
 
 If you cloned without `--recurse-submodules`, run the following inside the repository:
@@ -184,7 +186,7 @@ uv run pytest -q tests/test_game_logs_waylith.py tests/test_version_compat.py te
 
 # Frontend: version compatibility / effective version selection
 cd frontend
-node --test tests/versionCompat.test.mjs
+node --test --experimental-loader ./tests/esm-loader.mjs tests/versionCompat.test.mjs
 ```
 
 If the full suite has an unrelated pre-existing failure (for example a packaging/platform-specific case), disclose it in the PR instead of weakening assertions to make it green.
@@ -206,7 +208,7 @@ uv run --frozen python scripts/smoke_mcp.py list_profiles
 
 ### Packaging (Self-Build Only)
 
-This branch ships no official release package and did not re-verify frozen artifacts. The upstream packaging scripts (`pack_pyinstaller.py`, `pack_nuitka.py`) are kept only as a reference for local builds. Builds made from this branch are for local review/testing and must not be presented as official upstream releases.
+This branch ships no official prebuilt release package. The upstream packaging scripts (`pack_pyinstaller.py`, `pack_nuitka.py`) remain available for local self-builds only; locally built artifacts are for review and testing and must not be presented as official upstream releases.
 
 ## Translation
 
