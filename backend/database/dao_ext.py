@@ -17,7 +17,7 @@ from backend.database.workshop_selection import (
 )
 from backend.utils.constants import steam_appids_to_rimworld_package_ids
 from backend.utils.tools import normalize_package_id, normalize_package_ids
-from backend.utils.versioning import score_version_support
+from backend.utils.versioning import is_version_requirement_compatible
 
 
 def _require_database_dependencies() -> None:
@@ -556,7 +556,7 @@ class WorkshopCacheDAO:
     def get_replacement_suggestion(package_id: str, current_game_version: str):
         _require_database_dependencies()
         rule = ModReplacement.get_or_none(ModReplacement.old_package_id == normalize_package_id(package_id))
-        if rule and score_version_support(current_game_version, rule.new_versions) > 0:
+        if rule and is_version_requirement_compatible(current_game_version, rule.new_versions or [], unknown_current_compatible=False):
             return {
                 "new_workshop_id": rule.new_workshop_id,
                 "new_name": rule.new_name,

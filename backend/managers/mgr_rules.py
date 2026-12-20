@@ -17,6 +17,7 @@ from backend.utils.json_io import read_json_dataset
 from backend.load_order.language_pack_ownership import get_effective_mod_type
 from backend.load_order.package_tokens import parse_package_token, select_mod_instance
 from backend._version import __version__
+from backend.utils.versioning import filter_native_rules_by_version, is_version_requirement_compatible
 
 RULE_SOURCES = ["user", "native", "community", "dynamic", "workshop"]
 
@@ -439,22 +440,13 @@ class RuleManager:
         return True
     
     def _is_version_compatible(self, requirements: list) -> bool:
-        """
-        检查规则是否适用于当前游戏版本
-        requirements: ['all'] 或 ['1.5', '1.6']
-        """
-        if requirements is None: return False
-        # 如果包含 'all'，或者列表为空（默认兼容），直接通过
-        if isinstance(requirements, list) and ('all' in requirements or not requirements): return True
-        
-        # 获取当前游戏版本 (例如 "1.5.4100" -> "1.5")
-        # 注意：settings.config.game_version 可能为空，需兜底
+        """Check whether a rule version requirement applies to the current game version."""
+        if requirements is None:
+            return False
         current_ver = self.context.game_version
-        if not current_ver: return True # 无法确定版本时，默认放行，或者可以选择严格模式 return False
-            
-        short_ver = current_ver[:3] # 取前三位 "1.5"
-        # logger.debug(f"Current game version: {current_ver}, short version: {short_ver}, requirements: {requirements}")
-        return short_ver in requirements
+        if not current_ver:
+            return True
+        return is_version_requirement_compatible(current_ver, requirements)
 
     def _clamp_int(self, value: Any, default: int, min_value: int, max_value: int) -> Tuple[int, bool, Any]:
         """将输入值规整为 int，并按区间夹紧。"""
@@ -910,8 +902,7 @@ class RuleManager:
             else:
                 current.setdefault("shadowed_rules", []).append(_shadow_rule(new_rule, current["source"]))
 
-        # 1. Native (About.xml) - 优先级: native
-        # 不受黑名单机制影响，严格执行游戏版本过滤
+        # 1. Native (About.xml): field-level version filtering only for native rules.
         native_mapping = {
             'dependencies_mods': ('dependencies', '原生依赖'),
             'load_after_mods': ('load_after', '原生前置'),
@@ -919,23 +910,23 @@ class RuleManager:
             'incompatible_mods': ('incompatible', '原生冲突')
         }
         for field, (cat, name) in native_mapping.items():
+            normalized_rules = []
             for rule in mod_full_data.get(field, []):
-                # 兼容部分未完全转换的旧格式
                 if isinstance(rule, str):
                     rule = {"package_id": rule, "version_requirement": ['all'], "alternatives": [], "is_force": False}
-                
-                # 核心：版本过滤 (过滤掉不属于当前游戏版本的规则)
-                if self._is_version_compatible(rule.get('version_requirement')): # type: ignore
-                    _merge_rule(
-                        category=cat,
-                        target_id=rule.get('package_id', ''),
-                        source_type="native",
-                        source_name=name,
-                        is_force=rule.get('is_force', False),
-                        alternatives=rule.get('alternatives', []),
-                        detail={"versions": rule.get('version_requirement')}
-                    )
-        
+                if isinstance(rule, dict):
+                    normalized_rules.append(rule)
+            for rule in filter_native_rules_by_version(self.context.game_version, normalized_rules):
+                _merge_rule(
+                    category=cat,
+                    target_id=rule.get('package_id', ''),
+                    source_type="native",
+                    source_name=name,
+                    is_force=rule.get('is_force', False),
+                    alternatives=rule.get('alternatives', []),
+                    detail={"versions": rule.get('version_requirement')}
+                )
+
         # 2. Community Rules
         # 受全局开关和黑名单控制
         if self.settings.get("community_mod_rules_enabled", True) and \

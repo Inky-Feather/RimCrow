@@ -3858,7 +3858,7 @@
       "multiplayer_unknown": "__{title}__：Multiplayer 暫無明確兼容等級",
       "pin_bottom_wrong_order": "^^排序警告^^：根據 {source} 要求置底，但前方攔截了非後置依賴的常規模組 [[{mod}]]",
       "pin_top_wrong_order": "^^排序警告^^：根據 {source} 要求置頂，但被排在了非前置依賴的常規模組 [[{mod}]] 之後",
-      "version_mismatch": "^^{title}^^：不支持目前遊戲版本··[[{version}]]·· \n __(支持: ··{supported}··)__"
+      "version_mismatch": "^^{title}^^：僅宣告支援··[[{supported}]]··，可能與目前版本不相容（目前··[[{version}]]··）"
     },
     "prefix": {
       "sort_error": "!!排序錯誤!!"
@@ -6969,6 +6969,7 @@
     },
     "version": {
       "supported": "支持目前版本",
+      "supported_inherited": "繼承較低版本，可用",
       "unknown": "版本未註明",
       "unsupported": "可能不支持目前版本"
     },

@@ -3,6 +3,7 @@ import { deepClone, toast, checkResult, showUserErrorToast } from '../../../../s
 import { ISSUE_LEVEL, ISSUE_TYPE, getIssueTitle } from '../../../../shared/lib/constants'
 import { useProfileStore } from '../../../profiles/profileStore'
 import { t } from '../../../../shared/i18n.js'
+import { extractCurrentShortVersion, isVersionRequirementCompatible } from '../../../../shared/lib/versionCompat.js'
 
 const POSITION_WEIGHT_TOP = 0
 const POSITION_WEIGHT_DEFAULT = 500
@@ -86,14 +87,16 @@ export const useModIssues = ({
       }
 
       // B. 版本支持检查
-      if (profileStore.activeContext.game_version) {
-        const gameVerMajor = profileStore.activeContext.game_version.substring(0, 3)
-        if (mod.supported_versions && mod.supported_versions.length > 0 && !mod.supported_versions.includes(gameVerMajor)) {
+      const rawGameVersion = String(profileStore.activeContext.game_version || '').trim()
+      if (rawGameVersion) {
+        const supportedVersions = Array.isArray(mod.supported_versions) ? mod.supported_versions : []
+        const gameVerMajor = extractCurrentShortVersion(rawGameVersion) || rawGameVersion.substring(0, 3)
+        if (supportedVersions.length > 0 && !isVersionRequirementCompatible(rawGameVersion, supportedVersions)) {
           _add(issueId, ISSUE_TYPE.WARN_VERSION_MISMATCH, ISSUE_LEVEL.WARN,
-            t('issue.message.version_mismatch', '^^{title}^^：不支持当前游戏版本··[[{version}]]·· \n __(支持: ··{supported}··)__', {
+            t('issue.message.version_mismatch', '^^{title}^^：仅声明支持··[[{supported}]]··，可能不兼容当前版本（当前··[[{version}]]··）', {
               title: getIssueTitle(ISSUE_TYPE.WARN_VERSION_MISMATCH),
               version: gameVerMajor,
-              supported: (mod.supported_versions || []).join('··, ··'),
+              supported: supportedVersions.join('··, ··'),
             }))
         }
       }

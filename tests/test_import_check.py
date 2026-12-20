@@ -434,5 +434,50 @@ class TestLoadOrderManagerImportCheck(unittest.TestCase):
             self.assertEqual([entry["package_id"] for entry in entries], ["before.mod", "rimcrow.companion"])
 
 
+class TestImportCheckReplacementVersionInheritance(unittest.TestCase):
+    def _build_report(self, game_version, new_versions):
+        parsed = ParsedLoadOrderData(
+            format="workshop_ids",
+            list_name="Demo",
+            package_ids=["old.mod"],
+            mod_names=[],
+            workshop_ids=["1111111111"],
+        )
+        installed_mods = [
+            {
+                "package_id": "new.mod",
+                "workshop_id": "3333333333",
+                "name": "Replacement Mod",
+                "path": "X:/Mods/Replacement",
+                "store": "workshop",
+            }
+        ]
+        replacements_by_wid = {
+            "1111111111": {
+                "old_workshop_id": "1111111111",
+                "old_package_id": "old.mod",
+                "new_workshop_id": "3333333333",
+                "new_name": "Replacement Mod",
+                "new_versions": new_versions,
+            }
+        }
+        report = build_import_check_report(
+            parsed,
+            installed_mods,
+            replacements_by_old_workshop_id=replacements_by_wid,
+            game_version=game_version,
+        )
+        return report["items"][0]
+
+    def test_inherited_replacement_marks_installed_replacement(self):
+        item = self._build_report("1.7.5041 rev1065", ["1.6"])
+        self.assertEqual(item["status"], "replacement")
+        self.assertEqual(item["resolved_workshop_id"], "3333333333")
+
+    def test_higher_only_replacement_is_not_applied(self):
+        item = self._build_report("1.6", ["1.8"])
+        self.assertEqual(item["status"], "other_version")
+
+
 if __name__ == "__main__":
     unittest.main()
