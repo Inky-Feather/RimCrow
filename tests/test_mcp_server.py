@@ -6,6 +6,7 @@
 import asyncio
 import inspect
 import json
+import queue
 
 import pytest
 
@@ -123,14 +124,48 @@ def _input_schema(tool):
     return schema
 
 
-@pytest.fixture(autouse=True)
-def _clean_event_queue():
-    while not mcp._event_queue.empty():
+def _drain_mcp_event_queue():
+    while True:
         try:
             mcp._event_queue.get_nowait()
-        except Exception:
+        except queue.Empty:
             break
-    yield
+
+
+@pytest.fixture(autouse=True)
+def _clean_event_queue():
+    """隔离 EventBus 全局状态与 MCP 事件队列，避免前序用例积压事件泄入。"""
+    from backend.utils.event_bus import EventBus
+
+    # EventBus 没有丢弃 pending 的公开 API：先快照，再清空后恢复调用方原状态。
+    with EventBus._lock:
+        saved_event_bus_state = {
+            "_window": EventBus._window,
+            "_browser_dispatcher": EventBus._browser_dispatcher,
+            "_paused": EventBus._paused,
+            "_frontend_ready": EventBus._frontend_ready,
+            "_pending_events": list(EventBus._pending_events),
+            "_dropped_event_count": EventBus._dropped_event_count,
+            "_dispatch_error_count": EventBus._dispatch_error_count,
+        }
+        saved_bridge_installed = mcp._bridge_installed
+        EventBus.set_window(None)
+        EventBus._pending_events.clear()
+        EventBus._dropped_event_count = 0
+        EventBus._dispatch_error_count = 0
+    mcp._bridge_installed = False
+    _drain_mcp_event_queue()
+    try:
+        yield
+    finally:
+        _drain_mcp_event_queue()
+        mcp._bridge_installed = saved_bridge_installed
+        with EventBus._lock:
+            for attr, value in saved_event_bus_state.items():
+                if attr == "_pending_events":
+                    EventBus._pending_events[:] = value
+                else:
+                    setattr(EventBus, attr, value)
 
 
 def test_all_expected_tools_registered():
@@ -283,11 +318,13 @@ def test_event_bridge_forwards_emit_to_queue():
     mcp._bridge_installed = False  # 强制重新安装
     mcp._install_event_bridge()
     try:
+        # 隔离后 mark_ready 不应把前序用例的积压事件送进 MCP 队列。
+        assert mcp._event_queue.empty()
         EventBus.emit("scan-complete", {"ok": True})
         item = mcp._event_queue.get(timeout=1)
-        assert item["event"] == "scan-complete"
-        assert item["data"] == {"ok": True}
+        assert item == {"event": "scan-complete", "data": {"ok": True}}
+        assert mcp._event_queue.empty()
     finally:
-        # 清理 EventBus 单例状态,避免污染其他测试
+        # 清理本用例安装的桥与 EventBus 单例状态,避免污染其他测试。
         EventBus.set_window(None)
         mcp._bridge_installed = False
