@@ -3,6 +3,7 @@ import { deepClone, toast, checkResult, showUserErrorToast } from '../../../../s
 import { ISSUE_LEVEL, ISSUE_TYPE, getIssueTitle } from '../../../../shared/lib/constants'
 import { useProfileStore } from '../../../profiles/profileStore'
 import { t } from '../../../../shared/i18n.js'
+import { extractCurrentShortVersion, isVersionRequirementCompatible } from '../../../../shared/lib/versionCompat.js'
 
 const POSITION_WEIGHT_TOP = 0
 const POSITION_WEIGHT_DEFAULT = 500
@@ -74,6 +75,11 @@ export const useModIssues = ({
       const id = normalizeCanonicalId(instanceToken)
       const issueId = normalizeListToken(mod?.active_package_token || instanceToken)
 
+      if (mod.disabled) {
+        _add(issueId, ISSUE_TYPE.ERROR_DISABLED_MOD, ISSUE_LEVEL.ERROR, t('issue.message.disabled_mod', '该模组已被禁用，将不会在游戏中加载。文件仍保留，可在“已禁用”列表中重新启用。'), issueId)
+        continue
+      }
+
       // A. 文件缺失
       if (!mod.path || mod.isMissing) {
         _add(issueId, ISSUE_TYPE.ERROR_MISSING_FILE, ISSUE_LEVEL.ERROR, t('issue.message.missing_file', '本地文件缺失或无法解析'), issueId)
@@ -81,14 +87,16 @@ export const useModIssues = ({
       }
 
       // B. 版本支持检查
-      if (profileStore.activeContext.game_version) {
-        const gameVerMajor = profileStore.activeContext.game_version.substring(0, 3)
-        if (mod.supported_versions && mod.supported_versions.length > 0 && !mod.supported_versions.includes(gameVerMajor)) {
+      const rawGameVersion = String(profileStore.activeContext.game_version || '').trim()
+      if (rawGameVersion) {
+        const supportedVersions = Array.isArray(mod.supported_versions) ? mod.supported_versions : []
+        const gameVerMajor = extractCurrentShortVersion(rawGameVersion) || rawGameVersion.substring(0, 3)
+        if (supportedVersions.length > 0 && !isVersionRequirementCompatible(rawGameVersion, supportedVersions)) {
           _add(issueId, ISSUE_TYPE.WARN_VERSION_MISMATCH, ISSUE_LEVEL.WARN,
-            t('issue.message.version_mismatch', '^^{title}^^：不支持当前游戏版本··[[{version}]]·· \n __(支持: ··{supported}··)__', {
+            t('issue.message.version_mismatch', '^^{title}^^：仅声明支持··[[{supported}]]··，可能不兼容当前版本（当前··[[{version}]]··）', {
               title: getIssueTitle(ISSUE_TYPE.WARN_VERSION_MISMATCH),
               version: gameVerMajor,
-              supported: (mod.supported_versions || []).join('··, ··'),
+              supported: supportedVersions.join('··, ··'),
             }))
         }
       }
@@ -102,6 +110,7 @@ export const useModIssues = ({
     const langPackFallbackMap = new Map() // 兜底命中：归属可信，但语言作者可能漏标 supported_languages
     if (checkLangEnabled && targetLang) {
       for (const mod of instanceMap.values()) {
+        if (mod.disabled) continue
         const isLangPack = isLanguagePackMod(mod)
         if (!isLangPack) continue
         if (!canUseLanguagePackForIssueDetection(mod)) continue
@@ -134,8 +143,9 @@ export const useModIssues = ({
         const canonicalId = normalizeCanonicalId(activeIds.value[i])
         const tokenId = normalizeListToken(activeIds.value[i])
         if (!canonicalId) continue
-        activeIndexMap.set(canonicalId, i)
         activeTokenMap.set(canonicalId, tokenId)
+        if (takeModById(tokenId)?.disabled) continue
+        activeIndexMap.set(canonicalId, i)
     }
     const multiplayerActive = activeIndexMap.has('rwmt.multiplayer')
     const mpCompatActive = activeIndexMap.has('rwmt.multiplayercompatibility')
@@ -149,7 +159,7 @@ export const useModIssues = ({
     for (let i = 0; i < len; i++) {
         const currentId = normalizeCanonicalId(activeIds.value[i])
         const mod = takeModById(activeIds.value[i])
-        if (!mod || mod.isMissing || !mod.rules) continue
+        if (!mod || mod.isMissing || mod.disabled || !mod.rules) continue
         const rules = mod.rules || {}
         // 我必须在别人之后 -> 别人必须在我之前
         const afterTargets = [...(rules.load_after || []), ...(rules.dependencies || [])]
@@ -169,7 +179,7 @@ export const useModIssues = ({
       const currentToken = normalizeListToken(activeIds.value[i])
       const currentId = normalizeCanonicalId(activeIds.value[i])
       const mod = takeModById(activeIds.value[i])
-      if (!mod || mod.isMissing) continue // X. 文件缺失已在全局检查中处理，这里简单跳过
+      if (!mod || mod.isMissing || mod.disabled) continue // 缺失和禁用已在全局检查中处理。
       const mpCompat = mod.multiplayer_compat || {}
       if (multiplayerActive && mpCompat.enabled) {
         const status = Number(mpCompat.effective_status ?? 0)
@@ -262,11 +272,14 @@ export const useModIssues = ({
               t('issue.message.alternative_used', '__{title}__：前置依赖 [[{base}]] 已由备选模组 [[{alternative}]] 替代', { title: getIssueTitle(ISSUE_TYPE.INFO_ALTERNATIVE_USED), base: baseName, alternative: altName }), activeTargetToken)
           } else {
             // 缺失或停用
-            const baseMod = allModsMap.value.get(baseTargetId)
+            const baseMod = takeModById(activeTokenMap.get(baseTargetId) || baseTargetId)
             const baseName = baseMod ? displayModName(baseMod) : baseTargetId
             const hasInstalledBaseMod = hasRealModById(baseTargetId)
 
-            if (!hasInstalledBaseMod) {
+            if (baseMod?.disabled) {
+              _add(currentToken, ISSUE_TYPE.ERROR_INACTIVE_DEPENDENCY, ISSUE_LEVEL.ERROR,
+                t('issue.message.disabled_dependency', '前置模组 [[{mod}]] 已被禁用，将不会在游戏中加载。请先在“已禁用”列表中重新启用。', { mod: baseName }), baseTargetId)
+            } else if (!hasInstalledBaseMod) {
               // 主包不在本地，找找备选包在不在本地！
               const localAlt = alts.find(alt => hasRealModById(alt))
               if (localAlt) {

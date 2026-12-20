@@ -13,9 +13,11 @@ from backend.utils.logger import logger
 from backend.database.dao import GroupDAO, ModDAO, normalize_interlock_payload, normalize_user_mod_data_payload
 from backend.settings import RULES_DIR, USER_RULES_PATH, settings
 from backend.utils.tools import current_ms, normalize_package_id
+from backend.utils.json_io import read_json_dataset
 from backend.load_order.language_pack_ownership import get_effective_mod_type
 from backend.load_order.package_tokens import parse_package_token, select_mod_instance
 from backend._version import __version__
+from backend.utils.versioning import filter_native_rules_by_version, is_version_requirement_compatible
 
 RULE_SOURCES = ["user", "native", "community", "dynamic", "workshop"]
 
@@ -165,21 +167,25 @@ class RuleManager:
 
     def _load_community_rules(self):
         """独立加载社区规则，避免其异常误伤用户规则。"""
-        self.community_rules = {}
-        self.community_rules_update_time = 0
         community_file_path = Path(settings.config.community_rules_path)
-        if not community_file_path.exists(): return
-
-        with open(community_file_path, 'r', encoding='utf-8', errors='replace') as f:
-            data = json.load(f)
-
-        if not isinstance(data, dict):
-            raise ValueError("Community rules root is not an object")
-
-        # 兼容不同格式：既支持 {\"rules\": {...}}，也支持直接以规则字典作为根对象。
-        rules_payload = data.get("rules")
-        self.community_rules = rules_payload if isinstance(rules_payload, dict) else data
+        if not community_file_path.exists():
+            self.community_rules = {}
+            self.community_rules_update_time = 0
+            return
+        data = self.prepare_community_rules(community_file_path)
+        self.community_rules = data["rules"]
         self.community_rules_update_time = self._parse_community_rules_timestamp(data)
+
+    @staticmethod
+    def prepare_community_rules(path: Path) -> dict[str, Any]:
+        """先校验再切换内存；保留包装格式、裸规则字典及合法空规则。"""
+        data = read_json_dataset(path)
+        if not isinstance(data, dict):
+            raise ValueError("社区规则根节点必须是对象")
+        rules = data["rules"] if "rules" in data else {key: value for key, value in data.items() if key != "timestamp"}
+        if not isinstance(rules, dict) or any(not isinstance(value, dict) for value in rules.values()):
+            raise ValueError("社区规则必须是规则对象字典")
+        return {"rules": rules, "timestamp": data.get("timestamp")}
 
     def _load_user_rules(self):
         """独立加载用户规则，路径切换时先清空旧状态再按新文件重建。"""
@@ -304,7 +310,7 @@ class RuleManager:
             logger.error(f"保存用户规则失败：{e}", exc_info=True)
             raise
     
-    def build_workshop_rules(self):
+    def build_workshop_rules(self, *, raise_errors: bool = False):
         """
         精准构建工坊依赖缓存：仅针对本地已安装/存在的 Mod 构建规则。
         """
@@ -377,6 +383,8 @@ class RuleManager:
             )
         except Exception as e:
             logger.error(f"构建创意工坊规则缓存失败：{e}", exc_info=True)
+            if raise_errors:
+                raise
     
     # =========================================================================
     # 0. 开关控制逻辑 (Professional Toggle Logic)
@@ -432,22 +440,13 @@ class RuleManager:
         return True
     
     def _is_version_compatible(self, requirements: list) -> bool:
-        """
-        检查规则是否适用于当前游戏版本
-        requirements: ['all'] 或 ['1.5', '1.6']
-        """
-        if requirements is None: return False
-        # 如果包含 'all'，或者列表为空（默认兼容），直接通过
-        if isinstance(requirements, list) and ('all' in requirements or not requirements): return True
-        
-        # 获取当前游戏版本 (例如 "1.5.4100" -> "1.5")
-        # 注意：settings.config.game_version 可能为空，需兜底
+        """Check whether a rule version requirement applies to the current game version."""
+        if requirements is None:
+            return False
         current_ver = self.context.game_version
-        if not current_ver: return True # 无法确定版本时，默认放行，或者可以选择严格模式 return False
-            
-        short_ver = current_ver[:3] # 取前三位 "1.5"
-        # logger.debug(f"Current game version: {current_ver}, short version: {short_ver}, requirements: {requirements}")
-        return short_ver in requirements
+        if not current_ver:
+            return True
+        return is_version_requirement_compatible(current_ver, requirements)
 
     def _clamp_int(self, value: Any, default: int, min_value: int, max_value: int) -> Tuple[int, bool, Any]:
         """将输入值规整为 int，并按区间夹紧。"""
@@ -903,8 +902,7 @@ class RuleManager:
             else:
                 current.setdefault("shadowed_rules", []).append(_shadow_rule(new_rule, current["source"]))
 
-        # 1. Native (About.xml) - 优先级: native
-        # 不受黑名单机制影响，严格执行游戏版本过滤
+        # 1. Native (About.xml): field-level version filtering only for native rules.
         native_mapping = {
             'dependencies_mods': ('dependencies', '原生依赖'),
             'load_after_mods': ('load_after', '原生前置'),
@@ -912,23 +910,23 @@ class RuleManager:
             'incompatible_mods': ('incompatible', '原生冲突')
         }
         for field, (cat, name) in native_mapping.items():
+            normalized_rules = []
             for rule in mod_full_data.get(field, []):
-                # 兼容部分未完全转换的旧格式
                 if isinstance(rule, str):
                     rule = {"package_id": rule, "version_requirement": ['all'], "alternatives": [], "is_force": False}
-                
-                # 核心：版本过滤 (过滤掉不属于当前游戏版本的规则)
-                if self._is_version_compatible(rule.get('version_requirement')): # type: ignore
-                    _merge_rule(
-                        category=cat,
-                        target_id=rule.get('package_id', ''),
-                        source_type="native",
-                        source_name=name,
-                        is_force=rule.get('is_force', False),
-                        alternatives=rule.get('alternatives', []),
-                        detail={"versions": rule.get('version_requirement')}
-                    )
-        
+                if isinstance(rule, dict):
+                    normalized_rules.append(rule)
+            for rule in filter_native_rules_by_version(self.context.game_version, normalized_rules):
+                _merge_rule(
+                    category=cat,
+                    target_id=rule.get('package_id', ''),
+                    source_type="native",
+                    source_name=name,
+                    is_force=rule.get('is_force', False),
+                    alternatives=rule.get('alternatives', []),
+                    detail={"versions": rule.get('version_requirement')}
+                )
+
         # 2. Community Rules
         # 受全局开关和黑名单控制
         if self.settings.get("community_mod_rules_enabled", True) and \

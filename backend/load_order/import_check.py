@@ -4,7 +4,7 @@ from typing import Any
 from backend.database.workshop_selection import build_install_source
 from backend.utils.tools import normalize_package_id, normalize_workshop_id
 from .models import ParsedLoadOrderData
-from backend.utils.versioning import score_version_support
+from backend.utils.versioning import is_version_requirement_compatible
 
 
 @dataclass(slots=True)
@@ -78,7 +78,7 @@ def _fallback_package_label(package_id: str) -> str:
 def _replacement_rule_matches(rule: dict[str, Any] | None, game_version: str) -> bool:
     if not rule: return False
     versions = rule.get("new_versions") or []
-    return score_version_support(game_version, versions) > 0
+    return is_version_requirement_compatible(game_version, versions, unknown_current_compatible=False)
 
 
 def _build_installed_candidate(mod: dict[str, Any]) -> ImportCheckInstalledCandidate:
@@ -432,6 +432,22 @@ def build_import_check_report(
             installed_candidates_raw = list(installed_by_workshop_id.get(resolved_workshop_id, []))
             installed_candidates = [_build_installed_candidate(mod) for mod in installed_candidates_raw]
             installed_workshop_ids = {candidate.workshop_id for candidate in installed_candidates if candidate.workshop_id}
+
+        if not installed_candidates_raw and replacement_rule:
+            # 替代包可能更换了 package_id：按替代规则的工坊 ID 反查已安装候选，
+            # 后续由 _replacement_rule_matches 决定归类为 replacement 还是 other_version。
+            replacement_wid = normalize_workshop_id(replacement_rule.get("new_workshop_id"))
+            if replacement_wid and replacement_wid in installed_by_workshop_id:
+                installed_candidates_raw = list(installed_by_workshop_id[replacement_wid])
+                installed_candidates = [_build_installed_candidate(mod) for mod in installed_candidates_raw]
+                installed_workshop_ids = {candidate.workshop_id for candidate in installed_candidates if candidate.workshop_id}
+                if _replacement_rule_matches(replacement_rule, game_version):
+                    resolved_workshop_id = replacement_wid
+                    resolved_from = "replacement"
+                    replacement_info = {
+                        "new_workshop_id": replacement_wid,
+                        "new_name": replacement_rule.get("new_name"),
+                    }
 
         status = "unknown"
         warning = ""

@@ -1,5 +1,6 @@
 <template>
   <div v-if="selectedMod" class="flex flex-col h-full p-1 bg-bg-surface/50 select-text">
+    
     <!-- 1. 顶部大图与标题区 (保持原有设计风格但优化) -->
     <div v-viewer="imageViewerOptions" class="w-full aspect-video opacity-90 backdrop-blur-sm bg-bg-inset/80 rounded-xl overflow-hidden relative border border-border-base/10 shadow-lg group">
 
@@ -36,7 +37,10 @@
           :style="{ fontSize: computedFontSize }" v-tooltip="selectedMod.name">{{ selectedMod.name }}</h2>
       </div>
     </div>
-
+    <div v-if="selectedMod.disabled" class="mb-1 rounded-lg border border-accent-danger/25 bg-accent-danger/10 p-2 text-xs text-accent-danger" role="alert">
+      <strong>{{ t('ui.mod.status.disabled', '已禁用') }}</strong>
+      <p>{{ t('issue.message.disabled_mod', '该模组已被禁用，将不会在游戏中加载。文件仍保留，可在“已禁用”列表中重新启用。') }}</p>
+    </div>
     <!-- 2. 内容滚动区 -->
     <div class="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar pt-3 space-y-4">
       <!-- 包ID -->
@@ -243,7 +247,7 @@
               <div v-for="(dep, index) in showAllDependencies ? selectedMod.dependencies_mods : selectedMod.dependencies_mods.slice(0, 5)" :key="dep.package_id"
                 class="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-bg-deep/95 border-l-2 transition-colors text-xs border-accent-highlight hover:bg-accent-highlight/10">
                 <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span v-preview="modStore.takeModById(dep.package_id)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameByMod(dep) }}</span>
+                  <span v-preview="relationPreview(dep)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameByRelation(dep) }}</span>
                   <span v-if="relationVersionInactive(dep)" v-tooltip="relationVersionTooltip(dep)"
                     class="shrink-0 px-1 py-0.5 rounded bg-bg-overlay/10 text-text-dim text-[0.65rem] border border-border-base/18" >
                     {{ t('ui.mod_details.relation.inactive', '未生效') }}
@@ -277,7 +281,7 @@
               <div v-for="inc in showAllIncompatible ? selectedMod.incompatible_mods : selectedMod.incompatible_mods.slice(0, 5)" :key="inc.package_id"
                   class="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-bg-deep/95 border-l-2 transition-colors text-xs border-accent-danger hover:bg-accent-danger/10">
                 <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span v-preview="modStore.takeModById(inc.package_id)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameById(inc.package_id) }}</span>
+                  <span v-preview="relationPreview(inc)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameByRelation(inc) }}</span>
                   <span v-if="relationVersionInactive(inc)" v-tooltip="relationVersionTooltip(inc)"
                     class="shrink-0 px-1 py-0.5 rounded bg-bg-overlay/10 text-text-dim text-[0.65rem] border border-border-base/18" >
                     {{ t('ui.mod_details.relation.inactive', '未生效') }}
@@ -307,7 +311,7 @@
               <div v-for="aft in showAllLoadAfter ? selectedMod.load_after_mods : selectedMod.load_after_mods.slice(0, 5)" :key="aft"
                 class="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-bg-deep/95 border-l-2 transition-colors text-xs border-accent-warn hover:bg-accent-warn/10">
                 <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span v-preview="modStore.takeModById(aft.package_id)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameById(aft.package_id) }}</span>
+                  <span v-preview="relationPreview(aft)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameByRelation(aft) }}</span>
                   <span v-if="relationVersionInactive(aft)" v-tooltip="relationVersionTooltip(aft)"
                     class="shrink-0 px-1 py-0.5 rounded bg-bg-overlay/10 text-text-dim text-[0.65rem] border border-border-base/18" >
                     {{ t('ui.mod_details.relation.inactive', '未生效') }}
@@ -337,7 +341,7 @@
               <div v-for="bef in showAllLoadBefore ? selectedMod.load_before_mods : selectedMod.load_before_mods.slice(0, 5)" :key="bef"
                 class="flex items-center justify-between gap-2 p-1.5 rounded-sm bg-bg-deep/95 border-l-2 transition-colors text-xs border-accent-primary hover:bg-accent-primary/10">
                 <div class="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span v-preview="modStore.takeModById(bef.package_id)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameById(bef.package_id) }}</span>
+                  <span v-preview="relationPreview(bef)" class="min-w-0 flex-1 text-text-soft truncate">{{ displayNameByRelation(bef) }}</span>
                   <span v-if="relationVersionInactive(bef)" v-tooltip="relationVersionTooltip(bef)"
                     class="shrink-0 px-1 py-0.5 rounded bg-bg-overlay/10 text-text-dim text-[0.65rem] border border-border-base/18" >
                     {{ t('ui.mod_details.relation.inactive', '未生效') }}
@@ -550,6 +554,7 @@
 import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUpdate } from 'vue'
 import { refDebounced, onClickOutside, useDebounceFn } from '@vueuse/core' // 引入防抖函数
 import { MOD_SIGN_COLORS, MOD_TYPE_ICON_MAP, getModSignColorLabel, getModTypeLabel, getSourceTypeLabel } from '../../shared/lib/constants'
+import { displayVersionContains, extractCurrentShortVersion, isAllVersion, normalizeVersionList, selectEffectiveVersion } from '../../shared/lib/versionCompat.js'
 import { useModStore } from './stores/modStore'
 import { useSearchStore } from './stores/searchStore'
 import { useAppStore } from '../../app/stores/appStore'
@@ -777,15 +782,17 @@ const tooltipModType = computed(() => {
   return t('tooltip.mod_details.mod_type', '模组类型：{type}\n__(粗略判断)__', { type: getModTypeLabel(modType.value) })
 })
 
-const displayNameByMod = (mod) => {
-  return modStore.displayModName(mod);
+const relationFallbackName = (relation) => relation?.alias_name || relation?.display_name || relation?.name
+const displayNameByRelation = (relation) => {
+  return modStore.displayModName(relation?.package_id, relationFallbackName(relation) || undefined)
 }
-const displayNameById = (id) => {
-  return modStore.displayModName(id);
+const relationPreview = (relation) => {
+  const fallbackName = relationFallbackName(relation)
+  return modStore.takeModById(relation?.package_id, fallbackName || undefined)
 }
 
 const getCurrentGameShortVersion = () => (
-  String(profileStore.activeContext?.game_version || '').match(/^\d+\.\d+/)?.[0] || ''
+  extractCurrentShortVersion(profileStore.activeContext?.game_version || '')
 )
 
 const normalizeRelationVersions = (relation) => (
@@ -796,27 +803,36 @@ const normalizeRelationVersions = (relation) => (
 
 const relationVersionInactive = (relation) => {
   const versions = normalizeRelationVersions(relation)
-  if (versions.length === 0 || versions.includes('all')) return false
-  const currentVersion = getCurrentGameShortVersion()
-  if (!currentVersion) return false
-  return !versions.includes(currentVersion)
+  if (versions.length === 0 || versions.some(isAllVersion)) return false
+  const rawCurrentVersion = String(profileStore.activeContext?.game_version || '').trim()
+  // 保持旧行为：当前版本为空或无法识别时不把关系标成未生效。
+  if (!rawCurrentVersion || !getCurrentGameShortVersion()) return false
+  return selectEffectiveVersion(rawCurrentVersion, versions) === null
 }
 
 const relationVersionTooltip = (relation) => {
   const versions = normalizeRelationVersions(relation)
-  if (versions.length === 0 || versions.includes('all')) return t('tooltip.mod_details.relation.active', '该关系当前生效')
+  if (versions.length === 0 || versions.some(isAllVersion)) return t('tooltip.mod_details.relation.active', '该关系当前生效')
+  const rawCurrentVersion = String(profileStore.activeContext?.game_version || '').trim()
   const currentVersion = getCurrentGameShortVersion()
   const versionText = versions.join(', ')
   if (!currentVersion) return t('tooltip.mod_details.relation.only_versions', '仅在 {versions} 生效', { versions: versionText })
+  if (selectEffectiveVersion(rawCurrentVersion, versions) !== null) {
+    return t('tooltip.mod_details.relation.active', '该关系当前生效')
+  }
   return t('tooltip.mod_details.relation.inactive_current', '当前版本 {currentVersion} 不生效\n仅在 {versions} 生效', { currentVersion, versions: versionText })
 }
 
-// 检查版本是否兼容
-const versionIsCompatible = (version) => {
-  // 截取版本号（只保留主版本号，如 1.2.3 截取为 1.2）
-  const game_version = profileStore.activeContext.game_version.match(/^\d+\.\d+/)?.[0] || ''
-  // 转为浮点数比较版本号，返回 true 表示兼容，false 表示不兼容
-  return parseFloat(version) >= parseFloat(game_version)
+// 检查版本是否兼容：与后端同口径；合并后的版本区间按端点判断，避免只认首尾字符串。
+const versionIsCompatible = (displayVersion) => {
+  const rawCurrentVersion = String(profileStore.activeContext?.game_version || '').trim()
+  // 保持旧行为：当前游戏版本为空时不把任何支持标签标成可用。
+  if (!rawCurrentVersion) return false
+  const declaredVersions = normalizeVersionList(selectedMod.value?.supported_versions || [])
+  const effectiveVersion = selectEffectiveVersion(rawCurrentVersion, declaredVersions)
+  if (effectiveVersion === null) return false
+  if (effectiveVersion === 'all' || declaredVersions.some(isAllVersion)) return true
+  return displayVersionContains(displayVersion, effectiveVersion)
 }
 const userGroups = computed(() => sortByDisplayName(
   groupStore.takeGroupsByModId(selectedMod.value?.package_id),

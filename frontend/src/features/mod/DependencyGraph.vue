@@ -9,7 +9,7 @@
       <canvas ref="canvasRef" class="block"></canvas>
     </div>
 
-    <button class="group absolute left-0.5 top-1 z-20 flex items-center gap-0 rounded-xl border border-accent-primary/22 bg-bg-deep/82 px-1 py-1 text-[0.62rem] font-black text-accent-primary shadow-lg backdrop-blur-sm transition-all duration-300 hover:border-accent-primary/34 hover:pr-2.5 hover:text-text-main"
+    <button class="group absolute left-0.5 top-1 flex items-center gap-0 rounded-xl border border-accent-primary/22 bg-bg-deep/82 px-1 py-1 text-[0.62rem] font-black text-accent-primary shadow-lg backdrop-blur-sm transition-all duration-300 hover:border-accent-primary/34 hover:pr-2.5 hover:text-text-main"
       v-tooltip="managerButtonTooltip"
       @mousedown.stop
       @click.stop="toggleManagerPanel">
@@ -603,11 +603,18 @@ const handleCanvasContextMenu = (event) => {
 }
 
 let animationFrameId = 0
+let needsGraphUpdate = false
 let scrollCleanup = null
-const requestDraw = () => {
+const requestDraw = (rebuildGraph = false) => {
+  needsGraphUpdate ||= rebuildGraph
   if (animationFrameId) return
   animationFrameId = requestAnimationFrame(() => {
     animationFrameId = 0
+    if (needsGraphUpdate) {
+      needsGraphUpdate = false
+      processGraph()
+      updateManagerPanelPosition()
+    }
     draw()
   })
 }
@@ -793,16 +800,13 @@ const resizeObserver = new ResizeObserver(entries => {
 
 watch(() => props.listIds, () => {
   manualActiveGroupId.value = ''
-  processGraph()
-  requestDraw()
+  requestDraw(true)
 }, { deep: true, immediate: true })
 
 watch(
   () => [props.isFilter, hiddenSourceIdsKey.value, focusSourceId.value],
   () => {
-    processGraph()
-    requestDraw()
-    updateManagerPanelPosition()
+    requestDraw(true)
   }
 )
 

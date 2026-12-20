@@ -11,6 +11,7 @@ export const useMaintenanceActions = ({
   refreshModCoreData,
   downloadWorkshopItems,
 } = {}) => {
+  let externalCheckId = ''
   const isTimedCheckDue = (enabled, lastCheckTime, intervalDays, fallbackDays = 1) => {
     if (!enabled) return false
     const last = Number(lastCheckTime || 0)
@@ -174,7 +175,7 @@ export const useMaintenanceActions = ({
   const triggerGithubManagedModUpdate = async (item = {}) => {
     if (!window.pywebview || !item?.repo_url) return false
     const targetVersion = String(item.target_version || item.latest_version || '').trim()
-    const res = await window.pywebview.api.github_trigger_download(item.repo_url, item.install_type || 'source', targetVersion)
+    const res = await window.pywebview.api.github_trigger_download(item.repo_url, item.install_type || 'source', targetVersion, item.install_options || {})
     if (!checkResult(res, t('check.maintenance.update_git_mod', '更新 Git 仓库模组 {title}', { title: item.title || '' }).trim())) return false
     toast.info(t('toast.maintenance.git_deploy_started', 'Git 仓库部署任务已启动，请留意底部状态栏。'), { timeout: 4000 })
     const workspaceStore = useWorkspaceStore()
@@ -287,21 +288,25 @@ export const useMaintenanceActions = ({
   }
 
   // 外部库更新属于网络下载动作：启动期可以静默检查，但实际更新必须经由队列弹窗确认。
-  const checkExternalDataUpdates = async ({ manual = true, prompt = true, overrides = null } = {}) => {
+  const checkExternalDataUpdates = async ({ manual = true, prompt = true, overrides = null, onCheckId = null } = {}) => {
+    const checkId = globalThis.crypto?.randomUUID?.() || `external-${Date.now()}-${Math.random()}`
+    externalCheckId = checkId
+    onCheckId?.(checkId)
     const data = await fetchMaintenanceData({
       apiName: 'maintenance_check_external_data',
       workName: t('check.maintenance.external_data', '检查外部库更新'),
       manual,
       lastCheckKey: 'last_external_data_update_check_time',
-      overrides,
+      overrides: { ...(overrides || {}), check_id: checkId },
       // 整轮远端状态都没拿到时，不要把失败记录成一次成功检查。
       shouldPersistCheckedAt: (payload) => {
+        if (payload?.cancelled || externalCheckId !== checkId) return false
         const items = Array.isArray(payload?.items) ? payload.items : []
         const failed = Array.isArray(payload?.failed) ? payload.failed : []
         return items.length === 0 || failed.length < items.length
       },
     })
-    if (!data) return null
+    if (!data || data.cancelled || externalCheckId !== checkId) return null
 
     const updates = Array.isArray(data.updates) ? data.updates : []
     const failed = Array.isArray(data.failed) ? data.failed : []
