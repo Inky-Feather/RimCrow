@@ -1,5 +1,5 @@
 # backend/_version.py
-__version__ = "0.24.19"  # 主版本.次版本.补丁
+__version__ = "0.24.20"  # 主版本.次版本.补丁
 __db_version__ = "5"
 __build__ = "dev"  # dev, alpha, beta, stable, release
 
@@ -7,6 +7,20 @@ __build__ = "dev"  # dev, alpha, beta, stable, release
 # 每个版本只保留一个顶层对象，版本内的阶段性记录拆分到 entries 中
 # type 支持: "feature" (新增), "fix" (修复), "optimize" (优化), "breaking" (重大变更)
 APP_CHANGELOG = [
+    {
+        "version": "0.24.20",
+        "date": "2026-12-20",
+        "entries": [
+            {
+                "title": "RimWorld 1.7 (Waylith) 兼容性适配",
+                "changes": [
+                    { "type": "feature", "text": "Windows 实机取证 RimWorld 1.7.5041：适配 Waylith 引擎新格式 Player.log，通过 RimCrow 启动链路验证可正确定位并解析日志、堆栈与错误分类" },
+                    { "type": "fix", "text": "统一版本继承兼容口径：规则判定、导入校验与工坊模组筛选支持精确匹配优先和最近较低版本继承，避免仅声明支持 1.6 的模组在 1.7 下被误判为不兼容" },
+                    { "type": "feature", "text": "模组详情页在 6 种语言下展示继承兼容的版本来源；已知限制：-savedatafolder 不改变 1.7 Player.log 的默认写入位置，-popupwindow 的窗口外观未验证，macOS / Linux 的 1.7 适配未验证" }
+                ]
+            }
+        ]
+    },
     {
         "version": "0.24.19",
         "date": "2026-10-19",
