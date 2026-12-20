@@ -1,6 +1,6 @@
 # RimCrow
 
-> **Translation notice:** This English documentation was generated with AI assistance from the Chinese source docs. Some descriptions may be inaccurate or not fully aligned with the current UI. Corrections and improvement suggestions are welcome.
+> **Translation notice:** This English documentation was generated with AI assistance from the Chinese source docs. Some descriptions may be inaccurate or not fully aligned with the current UI. The [Chinese README](./README.md) is the primary source of truth. Corrections and improvement suggestions are welcome.
 
 [中文](./README.md)
 
@@ -9,6 +9,16 @@
 RimCrow, formerly RimModManager, is a desktop mod manager for **RimWorld**. It brings mod scanning, load order management, backups, Workshop tools, Git-based mod sources, log troubleshooting, texture optimization, and AI-assisted diagnosis into one app.
 
 ![Main interface](./doc/assets/主界面.png)
+
+## Branch Submission Notice
+
+> This repository is currently submitted as a **feature branch, `feat/rimworld-1.7-waylith`**, for upstream review. It is **not** an upstream release and does **not** ship an official prebuilt package.
+
+- **Base:** upstream `Inky-Feather/RimCrow` `main` (`9074060`). This branch adds RimWorld 1.7 (Waylith) adaptation: parsing the Waylith `Player.log` format, unifying version-compatibility inheritance, and fixing the `get_initial_data` health field.
+- **Scope:** 1.7 adaptation with tests and documentation only. It does not include the MCP Server, packaged artifacts, or a major version bump.
+- **Verification:** Automated tests, an isolated-copy launch, and a desktop GUI smoke test were performed on Windows with RimWorld 1.7.5041. macOS and Linux are unverified. See [RimWorld 1.7 (Waylith) Status](#rimworld-17-waylith-status) for scope and known limitations.
+- **Try it:** run this branch from source as described in [Development on This Branch](#development-on-this-branch). For normal use, use the [Upstream Releases and Upgrades](#upstream-releases-and-upgrades) instead; upstream release packages do **not** contain this branch's changes.
+- **Submit it:** push this branch to a contributor fork and open a Pull Request against upstream `main`. Do not push directly to upstream `main` or `dev`.
 
 ## Documentation
 
@@ -31,6 +41,19 @@ Chinese docs are the primary source of truth. English docs are maintained as pai
 | macOS | Basic path support | Basic path detection for RimWorld, Steam, user data, Player.log, and Steam launch paths is available. Packaging quality is not promised yet. |
 | Linux | In progress | Some Steam path detection has been added, but desktop runtime, Steamworks, and packaging are not guaranteed yet. |
 
+### RimWorld 1.7 (Waylith) Status
+
+- **Windows: verified with RimWorld 1.7.5041.**
+  - Backend: locates and parses the new Waylith `Player.log` format (metadata header, timestamps, levels, stack traces, error grouping); rule checks, import validation, and Workshop filtering now share the "exact match first, otherwise nearest lower version" inheritance rule so mods that only declare support for 1.6 are not wrongly treated as incompatible on 1.7.
+  - Live / GUI smoke test: in an isolated copy, a new temporary profile was created from the desktop UI and RimWorld 1.7.5041 was launched to the main menu; the manager entered its quiet idle page, and the game log entry read the newly generated 1.7 `Player.log` (timestamps, levels, and stack traces). The top-level `data.context_healthy` of `get_initial_data` now follows the active profile's health state.
+  - Verification channel: isolated copy with a temporary profile and temporary data. No write tests were run against a release build or the user's real profiles.
+- **macOS / Linux: unverified.** No RimWorld 1.7 samples were available on these platforms, so the 1.7 paths and log handling are not verified there.
+- **Known limitations:**
+  - The helper tool mod's real-time log stream (JSONL event bridge for `RimCrow_Realtime.log`) was not live-tested on 1.7 because the helper tool mod is not shipped in the main repository. What was verified is reading and parsing the newly generated `Player.log` in the log page.
+  - `-savedatafolder`: on 1.7.5041 it redirects `Config`, `HardwareProfile`, `ShaderCache`, and `Saves` (leaving the default save folder untouched), but Waylith still writes `Player.log` to the default `AppData/LocalLow/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log`; log collection must keep reading the default log location.
+  - `-popupwindow`: launching 1.7.5041 with this argument and producing a log works, but window borders / fullscreen appearance were not visually verified; this branch does not claim native borderless support on 1.7.
+  - Only running from source was verified. No frozen release build was rebuilt, signed, or verified; the packaging scripts remain the upstream reference.
+
 ## Main Features
 
 - Scan RimWorld mods from local folders, Workshop folders, and the manager library.
@@ -46,9 +69,11 @@ Chinese docs are the primary source of truth. English docs are maintained as pai
 - Export mod recommendation lists in several formats.
 - Use the multi-language UI and external translation workflow.
 
-## Download
+## Upstream Releases and Upgrades
 
-If you only want to use RimCrow, download a release build instead of running from source.
+The download channels and release packages below belong to upstream `Inky-Feather/RimCrow` and are useful for normal use or as a baseline. **This branch, `feat/rimworld-1.7-waylith`, does not publish its own official installer, and existing upstream packages do not include this branch's 1.7 changes.** To try the 1.7 changes, run from source as described in [Development on This Branch](#development-on-this-branch) or build it yourself.
+
+If you only want to use RimCrow, download an upstream release build instead of running from source.
 
 - Lanzou Cloud: https://wwbns.lanzouu.com/b00mq4tqgf
   Password: `aite`
@@ -56,8 +81,8 @@ If you only want to use RimCrow, download a release build instead of running fro
 
 ## Quick Start
 
-1. Download a full release package.
-2. Extract it to a stable folder.
+1. Prepare the RimWorld installation and the mod environment you want to manage.
+2. For normal use, download and extract an upstream release package. To try this branch, start it from source as described in [Development on This Branch](#development-on-this-branch).
 3. Start RimCrow and confirm the RimWorld game folder, user data folder, Workshop folder, and manager library folder.
 4. Scan mods.
 5. Enable the mods you want.
@@ -71,26 +96,46 @@ If you only want to use RimCrow, download a release build instead of running fro
 - Wrong game or data path: reselect the RimWorld game folder, user data folder, and Workshop folder, then scan again.
 - SteamCMD download failure: check SteamCMD setup, proxy settings, network access, disk space, and whether the Workshop item is still available.
 - AI request failure: check protocol, Base URL, API key, model name, proxy, quota, and provider status.
-- Update failure: download the full package from another release channel and overwrite the old installation.
+- Update failure (upstream release): download the full package from another release channel and overwrite the old installation. This does not apply to feature-branch builds, which are run from source.
 
-## Development
+## Development on This Branch
 
-Use release builds for normal play. Source builds are mainly for development.
+### Branches
 
-Recommended branch:
+| Branch | Purpose |
+| --- | --- |
+| `feat/rimworld-1.7-waylith` (this branch) | Contribution branch for RimWorld 1.7 (Waylith) adaptation, based on upstream `main` at `9074060`, intended for an upstream Pull Request. |
+| upstream `main` | Stable baseline following upstream releases; it does not contain this branch's changes. |
+| upstream `dev` | Upstream active development branch. Use it only as a reference when resolving conflicts; do not merge into upstream branches from here. |
 
-- `main`: release-oriented snapshots.
-- `dev`: latest active development.
+- The review entry point is [Branch Submission Notice](#branch-submission-notice). Before submitting, make sure `git status` is clean and both the backend tests and the frontend version-compatibility tests pass.
+- This branch has no official prebuilt package. Running from source or building locally is only for reviewing and trying the 1.7 adaptation.
+- This branch does not include the MCP Server, helper tool mods, or cross-platform 1.7 adaptation. Do not mix other branches or uncommitted local changes into the PR.
+
+### Get the Source
+
+Before the branch is merged upstream, it lives in the contributor's fork as `feat/rimworld-1.7-waylith`. Replace `<fork-url>` with the fork that hosts the Pull Request:
+
+```powershell
+git clone --recurse-submodules <fork-url>
+cd RimCrow
+git fetch origin feat/rimworld-1.7-waylith
+git switch feat/rimworld-1.7-waylith
+```
+
+If you cloned without `--recurse-submodules`, run the following inside the repository:
+
+```powershell
+git submodule update --init --recursive
+```
 
 Basic setup:
 
 ```powershell
-git clone --recurse-submodules https://github.com/Inky-Feather/RimCrow
-cd RimCrow
-git switch dev
 uv sync
 cd frontend
 npm install
+cd ..
 ```
 
 Run in development mode:
@@ -102,11 +147,37 @@ cd ..
 uv run python main.py
 ```
 
+Or build the frontend and run the local build:
+
+```powershell
+cd frontend
+npm run build
+cd ..
+uv run python main.py
+```
+
 Run tests:
 
 ```powershell
 uv run pytest -q tests
 ```
+
+Key regression checks for this branch (Windows / RimWorld 1.7.5041):
+
+```powershell
+# Backend: Waylith log parsing, version inheritance, import checks, Workshop selection, context_healthy
+uv run pytest -q tests/test_game_logs_waylith.py tests/test_version_compat.py tests/test_import_check.py tests/test_workshop_selection.py tests/test_profile_and_scanner.py
+
+# Frontend: version compatibility / effective version selection
+cd frontend
+node --test tests/versionCompat.test.mjs
+```
+
+If the full suite has an unrelated pre-existing failure (for example a packaging/platform-specific case), disclose it in the PR instead of weakening assertions to make it green.
+
+### Packaging (Self-Build Only)
+
+This branch ships no official release package and did not re-verify frozen artifacts. The upstream packaging scripts (`pack_pyinstaller.py`, `pack_nuitka.py`) are kept only as a reference for local builds. Builds made from this branch are for local review/testing and must not be presented as official upstream releases.
 
 ## Translation
 
