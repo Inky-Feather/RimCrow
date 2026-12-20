@@ -34,6 +34,33 @@ INFERRED_TYPE_LABELS = {
     'PatchWarning': tr('game_log.inferred_type.patch_warning', '补丁警告'),
 }
 
+# Waylith/.NET 10 文本日志（RimWorld 1.7）使用独立头部、定宽时间戳/级别与可选 Tag。
+# 旧版 Unity Player.log 没有这种头部，继续走原有分支。
+WAYLITH_LOG_HEADER = '=== Waylith log ==='
+WAYLITH_LEVEL_MAP = {
+    'TRACE': 'DEBUG',
+    'DEBUG': 'DEBUG',
+    'INFO': 'INFO',
+    'WARN': 'WARNING',
+    'WARNING': 'WARNING',
+    'ERROR': 'ERROR',
+    'FATAL': 'ERROR',
+    'CRITICAL': 'ERROR',
+}
+WAYLITH_RECORD_RE = re.compile(
+    r'^(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) +'
+    r'(?P<level>TRACE|DEBUG|INFO|WARNING|WARN|ERROR|FATAL|CRITICAL) +'
+    r'(?:\[(?P<tag>[^\]]+)\] +)?'
+    r'(?P<message>.*)$'
+)
+
+
+def _parse_waylith_timestamp(value: str):
+    try:
+        return datetime.strptime(value, '%Y-%m-%d %H:%M:%S.%f')
+    except (TypeError, ValueError):
+        return None
+
 
 class LogAnalyzer:
     """启发式日志诊断分析器：推断错误类型并提取关联的 Mod ID 或 文件路径"""
@@ -123,10 +150,17 @@ class LogAnalyzer:
         # 提取相关 XML 文件路径
         # 只从路径起点匹配，避免长文本无 .xml 时从每个字符重新回溯。
         self.file_pattern = re.compile(r'(?<![A-Za-z0-9_\-\/\\])([A-Za-z0-9_\-\/\\]+\.xml)', re.IGNORECASE)
-        self.namespace_pattern = re.compile(r'^\s*at(?:\s+\([^)]*\))*\s+([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\.', re.MULTILINE)
+        # MonoMod 动态包装帧（`.InvokeMessageMethod_*` / `.InvokeStub_*`）的真实目标位于
+        # 前缀之后；允许其前导点，由下方根命名空间过滤继续屏蔽引擎/兼容层目标。
+        self.namespace_pattern = re.compile(
+            r'^\s*at(?:\s+\([^)]*\))*\s+\.?(?:InvokeMessageMethod_|InvokeStub_)?'
+            r'([A-Za-z_][\w]*(?:\.[A-Za-z_][\w]*)*)\.',
+            re.MULTILINE,
+        )
         self.ignored_namespaces = {
             'system', 'microsoft', 'mono', 'mscorlib', 'unityengine',
             'verse', 'rimworld', 'harmonylib', 'runtime',
+            'waylith', 'rimworldwaylith', 'monomod', 'brutal', 'unitystubs',
         }
         self.ignored_namespace_prefixes = (
             'rimcrowcompanion.rimcrowcompanionmod',
@@ -581,6 +615,84 @@ class GameLogManager(BaseLogReader): # 继承基类
         for block in page_blocks:
             self.analyzer.analyze(block, is_realtime_json=is_json_log, active_mods=active_mods_set)
 
+    @staticmethod
+    def _detect_player_log_format(filepath):
+        """区分 Waylith/.NET 10 文本日志与旧版 Unity Player.log（最多采样 64 个物理行）。"""
+        try:
+            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+                non_empty_seen = 0
+                record_count = 0
+                for idx, raw_line in enumerate(f):
+                    if idx >= 64:
+                        break
+                    line = raw_line.rstrip('\r\n')
+                    if idx == 0:
+                        line = line.lstrip('\ufeff')
+                    stripped = line.strip()
+                    if not stripped:
+                        continue
+                    if stripped == WAYLITH_LOG_HEADER:
+                        return 'waylith'
+                    match = WAYLITH_RECORD_RE.match(line)
+                    is_record = bool(match and _parse_waylith_timestamp(match.group('ts')))
+                    if is_record and non_empty_seen == 0:
+                        return 'waylith'
+                    non_empty_seen += 1
+                    if is_record:
+                        record_count += 1
+                        if record_count >= 2:
+                            return 'waylith'
+        except Exception as e:
+            logger.error(f"探测日志格式失败：{filepath}，错误：{e}", exc_info=True)
+        return 'legacy'
+
+    def _parse_waylith_log_to_blocks(self, filepath, keep_all=False, max_keep_blocks=None):
+        """Waylith 分支：时间戳记录开块，非空续行全部归属当前块；不在解析层合并。"""
+        blocks = []
+        limit = max_keep_blocks or (None if keep_all else self.max_blocks)
+        try:
+            with open(filepath, 'r', encoding='utf-8', errors='replace') as f:
+                current_block = None
+                current_details = []
+                for idx, raw_line in enumerate(f):
+                    line_content = raw_line.rstrip('\r\n')
+                    if idx == 0:
+                        line_content = line_content.lstrip('\ufeff')
+                    if not line_content.strip():
+                        # 空行不写入 details、也不结束当前块，但保留其物理行号以维持
+                        # 每条日志 raw_lines 的连续区间（块与块之间不重不漏）。
+                        if current_block is not None:
+                            current_block['raw_lines'].append(idx + 1)
+                        continue
+                    match = WAYLITH_RECORD_RE.match(line_content)
+                    if match and _parse_waylith_timestamp(match.group('ts')):
+                        if current_block is not None:
+                            current_block['details'] = '\n'.join(current_details)
+                            blocks.append(current_block)
+                        level = WAYLITH_LEVEL_MAP[match.group('level')]
+                        message = match.group('message').rstrip()
+                        current_details = []
+                        current_block = {
+                            'id': generate_log_id(f'playerlog_{idx}', level, message),
+                            'timestamp': match.group('ts'),
+                            'level': level,
+                            'tag': match.group('tag') or '',
+                            'message': message,
+                            'details': [],
+                            'count': 1,
+                            'raw_lines': [idx + 1],
+                            '_log_phase': 'unknown',
+                        }
+                    elif current_block is not None:
+                        current_details.append(line_content)
+                        current_block['raw_lines'].append(idx + 1)
+                if current_block is not None:
+                    current_block['details'] = '\n'.join(current_details)
+                    blocks.append(current_block)
+        except Exception as e:
+            logger.error(f"读取 Waylith 文本日志失败：{filepath}，错误：{e}", exc_info=True)
+        return blocks[-limit:] if limit else blocks
+
     def _parse_file_to_blocks(self, filepath, keep_all=False, max_keep_blocks=None):
         """重写：使用基类方法处理 JSON，保留纯文本特化逻辑"""
         filename = os.path.basename(filepath)
@@ -590,8 +702,13 @@ class GameLogManager(BaseLogReader): # 继承基类
         if is_json:
             # 注意：分析逻辑交给了 read_log_page 里的 _analyze_page，所以这里不传回调直接返回
             return self._parse_file_base(filepath, keep_all=keep_all, max_keep_blocks=max_keep_blocks)
-            
-        # --- 下面保留原有的纯文本流式读取逻辑 (Player.log) ---
+
+        if self._detect_player_log_format(filepath) == 'waylith':
+            return self._parse_waylith_log_to_blocks(
+                filepath, keep_all=keep_all, max_keep_blocks=max_keep_blocks
+            )
+
+        # --- 下面保留原有的 1.6 Unity 纯文本流式读取逻辑 (Player.log) ---
         blocks = []
         limit = max_keep_blocks or (None if keep_all else self.max_blocks)
         try:
@@ -641,20 +758,38 @@ class LogCondenser:
     负责将海量/冗长的日志裁剪提炼为低 Token、高信息密度的摘要，供 AI 分析隐性冲突。
     """
     
-    # 匹配无用堆栈的正则（Unity、Mono、系统底层核心）
-    JUNK_STACK_PATTERN = re.compile(r'^(UnityEngine\.|System\.|Mono\.|Verse\.Log:|mscorlib|System\.Runtime)', re.IGNORECASE)
+    # 匹配无用堆栈：Unity/Mono/.NET 底层、Waylith 兼容层与日志记录器包装。
+    # 保留 Verse（Log 记录器除外）、HarmonyLib 与第三方 mod 的业务帧。
+    JUNK_STACK_PATTERN = re.compile(
+        r'^(?:at\s+)?(?:'
+        r'\.?(?:InvokeMessageMethod_|InvokeStub_|cctor\b)'
+        r'|Waylith\.|RimWorldWaylith\.|Brutal\.|MonoMod\.|UnityStubs\.'
+        r'|UnityEngine\.|System\.|Mono\.|Microsoft\.|mscorlib|Verse\.Log[.:]'
+        r')',
+        re.IGNORECASE,
+    )
+
+    @classmethod
+    def _filtered_stack_lines(cls, stack_trace: str) -> list:
+        if not stack_trace:
+            return []
+        lines = [line.strip() for line in stack_trace.split('\n') if line.strip()]
+        return [line for line in lines if not cls.JUNK_STACK_PATTERN.match(line)]
 
     @classmethod
     def clean_stack_trace(cls, stack_trace: str, max_lines: int = 6) -> str:
         """清洗堆栈：剔除废话，仅保留触发点和源头"""
         if not stack_trace: return ""
-        
-        lines =[line.strip() for line in stack_trace.split('\n') if line.strip()]
+
         # 剔除垃圾堆栈，保留业务代码（如 RimWorld 源码、Mod 源码）
-        cleaned_lines =[line for line in lines if not cls.JUNK_STACK_PATTERN.match(line)]
-        
+        cleaned_lines = cls._filtered_stack_lines(stack_trace)
+
         # 如果清洗后依然很长，保留头部（异常抛出点）和尾部（最初的调用源头）
         if len(cleaned_lines) > max_lines:
+            if max_lines <= 0:
+                return ""
+            if max_lines == 1:
+                return cleaned_lines[0]
             half = max_lines // 2
             return "\n".join(cleaned_lines[:half]) + "\n\n...[其它调用堆栈已折叠]...\n\n" + "\n".join(cleaned_lines[-half:])
         return "\n".join(cleaned_lines)
@@ -671,28 +806,31 @@ class LogCondenser:
 
     @classmethod
     def _build_fingerprint(cls, log: dict) -> str:
-        """用错误类型 + 消息摘要做聚合键，避免不同错误被硬合并。"""
-        ctx = log.get("context", {}) or {}
-        inferred_type = str(ctx.get("inferredType") or "").strip()
+        """只用解析后的消息体做聚合键，避免推断类型差异拆散同一错误。"""
         message = str(log.get("message", "") or "").strip()
-        
+
         # 【优化点】抹平内存地址、数字、特定实例后缀
         message = re.sub(r'0x[0-9a-fA-F]+', '<HEX>', message)
         message = re.sub(r'(Thing_|Pawn_|Bullet_)[\w\d]+', r'\1<ID>', message)
         message = re.sub(r'\d+', '<NUM>', message)
         message = re.sub(r'\s+', ' ', message)
-        
-        return f"{inferred_type}|{message}".lower()
-    
-    
+
+        return message.lower()
+
     @classmethod
     def _extract_stack_preview(cls, details: str, preview_lines: int) -> str:
-        """为目录项提取少量堆栈预览，便于 AI 先做快速判断。"""
+        """为目录项提取堆栈预览：过滤噪声后保留头部触发帧与栈底业务帧。"""
         if preview_lines <= 0 or not details: return ""
-        cleaned = cls.clean_stack_trace(details, max_lines=max(preview_lines, 2))
-        source_text = cleaned or details
-        preview = [line.strip() for line in source_text.splitlines() if line.strip()]
-        return "\n".join(preview[:preview_lines])
+        cleaned_lines = cls._filtered_stack_lines(details)
+        if not cleaned_lines:
+            # 全噪声栈沿用旧行为回退到原始 details，但同样遵守行数预算。
+            fallback = [line.strip() for line in details.splitlines() if line.strip()]
+            return "\n".join(fallback[:preview_lines])
+        if len(cleaned_lines) <= preview_lines:
+            return "\n".join(cleaned_lines)
+        if preview_lines == 1:
+            return cleaned_lines[-1]
+        return "\n".join(cleaned_lines[:preview_lines - 1] + cleaned_lines[-1:])
 
     @classmethod
     def condense_for_ai(cls, raw_logs: list, token_limit: int = 8000, char_budget_ratio: float = 0.65, stack_preview_lines: int = 0 ) -> dict:
@@ -700,10 +838,19 @@ class LogCondenser:
         动态漏斗提取核心要点（目录模式）
         """
         if not raw_logs: return {"error": "无有效日志输入"}
-        # 1. 过滤出真正的错误
+        # 1. 只信任解析后的真实级别；没有诊断级日志时不把 INFO 冒充成错误。
         error_logs = [log for log in raw_logs if log.get("level", "").upper() in ("ERROR", "WARNING", "EXCEPTION")]
         if not error_logs:
-            error_logs = raw_logs
+            return {
+                "errors": [],
+                "total_repeat_count": 0,
+                "selected_repeat_count": 0,
+                "all_repeat_count": 0,
+                "selected_error_count": 0,
+                "grouped_error_count": 0,
+                "truncated": False,
+                "summary": f"未发现 ERROR/WARNING/EXCEPTION 级别日志（输入 {len(raw_logs)} 条日志块，未生成摘要）。",
+            }
 
         # 2. 统一排序，优先使用首个行号，其次才是时间戳。
         error_logs.sort(key=lambda x: (
@@ -728,7 +875,7 @@ class LogCondenser:
                     "merged_block_count": 1,
                     # "time": log.get("timestamp", ""),
                     "level": str(log.get("level", "") or "").upper(),
-                    "type": ctx.get("inferredType", "Unknown"),
+                    "type": ctx.get("inferredType") or "Unknown",
                     "phase": ctx.get("phase", ""),
                     "known_pattern": ctx.get("knownPattern", ""),
                     "diagnosis": ctx.get("diagnosisExplanation", ""),
@@ -780,24 +927,41 @@ class LogCondenser:
             toc_list.append(item)
             current_chars += item_chars
 
-        total_repeat_count = sum(int(item.get("repeat_count", 1) or 1) for item in grouped_list)
+        all_repeat_count = sum(int(item.get("repeat_count", 1) or 1) for item in grouped_list)
+        selected_repeat_count = sum(int(item.get("repeat_count", 1) or 1) for item in toc_list)
+        remaining_group_count = len(grouped_list) - len(toc_list)
+        remaining_repeat_count = all_repeat_count - selected_repeat_count
+        truncated = len(toc_list) < len(grouped_list)
         compression_notice = (
-            f"已压缩完成：从 {len(raw_logs)} 条日志块中筛出 {len(error_logs)} 条错误日志块，"
-            f"合并为 {len(toc_list)} 条摘要，总出现 {total_repeat_count} 次。"
+            f"已压缩完成：从 {len(raw_logs)} 条日志块中筛出 {len(error_logs)} 条错误/警告级日志块，"
+            f"全量归并为 {len(grouped_list)} 组（累计出现 {all_repeat_count} 次）；"
+            f"当前保留 {len(toc_list)} 条摘要，覆盖 {selected_repeat_count} 次出现"
         )
+        if truncated:
+            compression_notice += (
+                f"；受预算限制尚有 {remaining_group_count} 组未展示，涉及 {remaining_repeat_count} 次出现。"
+            )
+        else:
+            compression_notice += "。"
 
         logger.debug(
             f"[日志压缩] input_blocks={len(raw_logs)} error_blocks={len(error_logs)} token_limit={token_limit} "
             f"grouped_items={len(grouped_list)} output_items={len(toc_list)} "
-            f"char_budget_ratio={char_budget_ratio:.2f} stack_preview_lines={stack_preview_lines}"
-            f"total_repeat_count={total_repeat_count} used_chars={current_chars} max_chars={max_safe_chars}"
+            f"char_budget_ratio={char_budget_ratio:.2f} stack_preview_lines={stack_preview_lines} "
+            f"total_repeat_count={selected_repeat_count} all_repeat_count={all_repeat_count} "
+            f"used_chars={current_chars} max_chars={max_safe_chars}"
         )
 
         return {
             "errors": toc_list,
-            "total_repeat_count": total_repeat_count,
+            # total_repeat_count 仅统计当前实际保留的摘要覆盖的出现次数；
+            # 全量分组口径另见 all_repeat_count。
+            "total_repeat_count": selected_repeat_count,
+            "selected_repeat_count": selected_repeat_count,
+            "all_repeat_count": all_repeat_count,
             "selected_error_count": len(toc_list),
-            "truncated": len(toc_list) < len(grouped_list),
+            "grouped_error_count": len(grouped_list),
+            "truncated": truncated,
             "summary": compression_notice,
         }
     

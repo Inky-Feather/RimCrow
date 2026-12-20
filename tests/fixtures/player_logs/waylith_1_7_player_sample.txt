@@ -1,0 +1,118 @@
+=== Waylith log ===
+Started:   2026-12-20 15:19:38.960 +08:00
+Version:   1.7.5041.1065
+OS:        Microsoft Windows 10.0.26100 (X64)
+Runtime:   .NET 10.0.15-waylithclr.dev
+Process:   pid 19136
+Log file:  <USERPROFILE>\AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\Logs\Player.log
+Command:   <GAME_DIR>\RimWorld.dll -popupwindow
+2026-12-20 15:19:39.060  INFO [VulkanStartup] Vulkan loader: bundled '<GAME_DIR>\vulkan\vulkan-1.dll' (file version 1.4.363.0, system 1.4.357.0, bundled 1.4.363.0).
+    at Waylith.Graphics.VulkanStartup.SelectWindowsLoader(String bundledPath) [0x337]
+    at Waylith.Graphics.VulkanStartup.Prepare(EngineApplicationOptions options) [0x168]
+    at Waylith.EngineApplication..ctor(EngineApplicationOptions options) [0x17D]
+    at RimWorldWaylith.Program.Main(String[] args) [0x237]
+2026-12-20 15:19:39.731  INFO [GpuCrashDiagnostics] GPU crash diagnostics: submit tracking on, breadcrumbs BufferMarker, device fault reports on, address binding history on.
+    at Waylith.Graphics.GpuCrashDiagnostics.Configure(GraphicsDevice graphicsDevice, Boolean timelineSemaphores) [0x2A9]
+    at Waylith.Graphics.GraphicsDevice..ctor(Instance instance, PhysicalDevice physicalDevice, DeviceEx device, Int32 graphicsFamilyIndex, Int32 presentFamilyIndex, Int32 videoDecodeFamilyIndex, HashSet`1 instanceEnabledExtensions, HashSet`1 instanceEnabledLayers, HashSet`1 deviceEnabledExtensions, Boolean dualSourceBlendEnabled, Boolean validationEnabled, Int32 framesInFlight, Boolean disallowFullscreenExclusive, Boolean timelineSemaphores) [0x313]
+    at Waylith.Graphics.GraphicsDevice.Create(Instance instance, VkSurfaceKHR surface, IReadOnlyList`1 windowExtensions, Int32 framesInFlight, GpuPreference preference, Boolean enableVideoDecode, Boolean disallowFullscreenExclusive) [0x4F]
+    at Waylith.EngineApplication.OnMainSurfaceCreated(IWindow window, SurfaceHandle surfaceHandle) [0xA8]
+    at Waylith.Input.MainWindowHandler.Waylith.Windowing.IWindowHandler.OnSurfaceCreated(IWindow window, SurfaceHandle surface) [0x0]
+    at Waylith.Windowing.WindowHandlerDecorator.OnSurfaceCreated(IWindow window, SurfaceHandle surface) [0x0]
+    at Waylith.Windowing.Core.WindowBase.DeliverToHandler(EventRecord& e) [0xE3]
+    at Waylith.Windowing.Core.WindowBase.Deliver(EventRecord& e) [0x22]
+    at Waylith.Windowing.Core.WindowBase.RaiseNow(EventRecord& e, FollowUp followUp) [0x1B]
+    at Waylith.Windowing.Core.WindowBase.Raise(EventRecord& e, FollowUp followUp) [0x25]
+    at Waylith.Windowing.Core.WindowBase.Announce() [0x50]
+    at Waylith.Windowing.Core.PlatformBase.AnnouncePending() [0x1A]
+    at Waylith.Windowing.Core.PlatformBase.Iterate() [0x6]
+    at RimWorldWaylith.Program.Main(String[] args) [0x237]
+2026-12-20 15:19:41.235 ERROR [Verse] Tried loading mod with the same packageId multiple times: jecrell.jecstools. Ignoring the duplicates.
+<WORKSHOP_DIR>\932008009
+<WORKSHOP_DIR>\3524247750
+    at Verse.Log.Error(String text) [0x1C]
+    at Verse.ModLister.TryAddMod(ModMetaData mod) [0xBC]
+    at Verse.ModLister.RebuildModList() [0x1CC]
+    at Verse.ModLister..cctor() [0x28]
+    at Verse.ModLister.GetModWithIdentifier(String identifier, Boolean ignorePostfix) [0x0]
+    at Verse.ModsConfig..cctor() [0x19C]
+    at Verse.ModsConfig.get_ActiveModsInLoadOrder() [0x0]
+    at Verse.LoadedModManager.InitializeMods() [0x2]
+    at Verse.LoadedModManager.LoadAllActiveMods(Boolean hotReload) [0x24]
+    at Verse.PlayDataLoader.DoPlayLoad() [0x2B]
+    at Verse.PlayDataLoader.LoadAllPlayData(Boolean recovering) [0x1C]
+    at Verse.Root+<>c.<Start>b__10_1() [0x0]
+    at Verse.LongEventHandler.RunEventFromAnotherThread(Action action) [0x8]
+    at Verse.LongEventHandler+<>c.<UpdateCurrentAsynchronousEvent>b__28_0() [0x0]
+    at System.Threading.Thread+StartHelper.Callback(Object state) [0x0]
+    at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state) [0x40]
+2026-12-20 15:19:42.929  WARN [Verse] Field injection: skipped DragSelect.HarmonyPatch_CopyPasteUI (TypeLoadException: Could not load type 'HarmonyLib.HarmonyInfix' from assembly '0Harmony, Version=2.4.2.0, Culture=neutral, PublicKeyToken=null'.)
+    at Verse.Log.Warning(String text) [0x19]
+    at RimWorldWaylith.PrepatcherCompat.Report(InjectionLogLevel level, String text) [0x10]
+    at Waylith.Injection.InjectionLog.Write(InjectionLogLevel level, String text) [0x9]
+    at Waylith.Injection.InjectionLog.Warning(String text) [0x0]
+    at Waylith.Injection.InjectionProcessor.Collect(Assembly assembly, List`1 requests) [0x73]
+    at Waylith.Injection.InjectionProcessor.Process(IReadOnlyList`1 assemblies) [0x2C]
+    at Waylith.Injection.Injection.ProcessAssemblies(IReadOnlyList`1 assemblies) [0xB]
+    at RimWorldWaylith.PrepatcherCompat.ProcessModAssemblies(IReadOnlyList`1 assemblies) [0x5]
+    at RimWorldWaylith.Bootstrap+<>c.<Initialize>b__22_3(IReadOnlyList`1 assemblies) [0x2E]
+    at UnityStubs.ModLoadingHooks.RunAfterAssembliesLoaded(IReadOnlyList`1 assemblies) [0x10]
+    at Verse.LoadedModManager.LoadAllActiveMods(Boolean hotReload) [0x6C]
+    at Verse.PlayDataLoader.DoPlayLoad() [0x2B]
+    at Verse.PlayDataLoader.LoadAllPlayData(Boolean recovering) [0x1C]
+    at Verse.Root+<>c.<Start>b__10_1() [0x0]
+    at Verse.LongEventHandler.RunEventFromAnotherThread(Action action) [0x8]
+    at Verse.LongEventHandler+<>c.<UpdateCurrentAsynchronousEvent>b__28_0() [0x0]
+    at System.Threading.Thread+StartHelper.Callback(Object state) [0x0]
+    at System.Threading.ExecutionContext.RunInternal(ExecutionContext executionContext, ContextCallback callback, Object state) [0x40]
+2026-12-20 15:19:47.278  WARN [UnityDebug] null texture passed to GUI.DrawTexture
+    at UnityEngine.Debug.LogWarning(Object message, Object context) [0x30]
+    at UnityEngine.Debug.LogWarning(Object message) [0x0]
+    at UnityEngine.GUI.DrawTextureImpl(Rect position, Texture image, ScaleMode scaleMode, Color color) [0x29]
+    at UnityEngine.GUI.DrawTexture(Rect position, Texture image, ScaleMode scaleMode) [0x0]
+    at aRandomKiwi.RimThemes.LoaderGM.OnGUI() [0x367]
+    at .InvokeMessageMethod_aRandomKiwi.RimThemes.LoaderGM.OnGUI(Closure , Object ) [0xFFFFFFFF]
+    at Waylith.UnityCompat.UnityWorld.InvokeMessage(UnityComponentState component, UnityMessageType messageType) [0x2A]
+    at Waylith.UnityCompat.UnityWorld.DispatchOnGUI(Boolean repaint, Action`1 beforeEach, Action`1 afterEach) [0x10E]
+    at RimWorldWaylith.Imgui.ImguiDispatch.Dispatch(Vector2 physMouse, Boolean drawing) [0xEE]
+    at RimWorldWaylith.Imgui.ImguiDispatch.RunPass(EventType type, Int32 button, Vector2 physMouse, EventModifiers mods, Boolean drawing, Vector2 delta) [0x29]
+    at RimWorldWaylith.Imgui.ImguiDispatch.Draw(ImGuiHost host) [0x2F]
+    at RimWorldWaylith.Bootstrap+<>c.<ConfigureFrameRenderer>b__30_2(ImGuiHost host) [0x0]
+    at RimWorldWaylith.Imgui.ImGuiRenderFeature.CaptureFrame(FrameTiming& timing) [0x24]
+    at RimWorldWaylith.Imgui.ImGuiRenderFeature.Waylith.Rendering.IRenderFeature.CaptureFrame(FrameTiming& timing) [0x0]
+    at Waylith.Rendering.FrameRenderer.CaptureFrame(FrameTiming& timing, NativeList`1 clearValues, Boolean requestRenderContextRebuild, Boolean present) [0x4E]
+    at Waylith.EngineApplication.RunFrame() [0x6EB]
+    at RimWorldWaylith.Program.Main(String[] args) [0x237]
+2026-12-20 15:20:13.084 ERROR [Verse] Could not execute post-long-event action. Exception: System.Collections.Generic.KeyNotFoundException: The given key '-1§Vanilla' was not present in the dictionary.
+   at System.Collections.Generic.Dictionary`2.get_Item(TKey key) in System.Private.CoreLib.dll:token 0x600a357+0x0
+   at VBE.ModCompat.LoadRimThemesImages() in VBE.dll:token 0x600002d+0x0
+   at VBE.VBEMod.Initialize() in VBE.dll:token 0x6000045+0x76
+   at MonoMod.Utils.DynamicMethodDefinition.Verse.LongEventHandler.ExecuteToExecuteWhenFinished_Patch1()
+    at MonoMod.Utils.DynamicMethodDefinition.Verse.LongEventHandler.ExecuteToExecuteWhenFinished_Patch1() [0xFFFFFFFF]
+    at Verse.LongEventHandler.UpdateCurrentAsynchronousEvent() [0x8C]
+    at Verse.LongEventHandler.LongEventsUpdate(Boolean& sceneChanged) [0x29]
+    at MonoMod.Utils.DynamicMethodDefinition.Verse.Root.Update_Patch1(Root this) [0xFFFFFFFF]
+    at Verse.Root_Entry.Update() [0x0]
+    at .InvokeMessageMethod_Verse.Root_Entry.Update(Closure , Object ) [0xFFFFFFFF]
+    at Waylith.UnityCompat.UnityWorld.InvokeMessage(UnityComponentState component, UnityMessageType messageType) [0x2A]
+    at RimWorldWaylith.Bootstrap+<>c__DisplayClass22_0.<Initialize>b__5() [0x0]
+    at Waylith.EngineApplication.RunFrame() [0x5F6]
+    at RimWorldWaylith.Program.Main(String[] args) [0x237]
+2026-12-20 15:20:18.035  INFO [Verse] [XML Extensions] 2855 total patch operations run in 718ms, 1 failed
+    at Verse.Log.Message(String text) [0x19]
+    at XmlExtensions.XmlExtensions..cctor() [0x3A8]
+    at System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(QCallTypeHandle type) [0x0]
+    at System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(QCallTypeHandle type) [0x0]
+    at MonoMod.Utils.DynamicMethodDefinition.System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor_Patch1(RuntimeTypeHandle type) [0xFFFFFFFF]
+    at MonoMod.Utils.DynamicMethodDefinition.Verse.StaticConstructorOnStartupUtility.CallAll_Patch4() [0xFFFFFFFF]
+    at Verse.PlayDataLoader+<>c.<DoPlayLoad>b__4_4() [0xA]
+    at MonoMod.Utils.DynamicMethodDefinition.Verse.LongEventHandler.ExecuteToExecuteWhenFinished_Patch1() [0xFFFFFFFF]
+    at Verse.LongEventHandler.UpdateCurrentAsynchronousEvent() [0x8C]
+    at Verse.LongEventHandler.LongEventsUpdate(Boolean& sceneChanged) [0x29]
+    at MonoMod.Utils.DynamicMethodDefinition.Verse.Root.Update_Patch1(Root this) [0xFFFFFFFF]
+    at Verse.Root_Entry.Update() [0x0]
+    at .InvokeMessageMethod_Verse.Root_Entry.Update(Closure , Object ) [0xFFFFFFFF]
+    at Waylith.UnityCompat.UnityWorld.InvokeMessage(UnityComponentState component, UnityMessageType messageType) [0x2A]
+    at RimWorldWaylith.Bootstrap+<>c__DisplayClass22_0.<Initialize>b__5() [0x0]
+    at Waylith.EngineApplication.RunFrame() [0x5F6]
+    at RimWorldWaylith.Program.Main(String[] args) [0x237]
+2026-12-20 15:20:52.796  INFO Log closed.
