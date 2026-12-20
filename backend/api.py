@@ -2041,7 +2041,7 @@ class API:
             "settings": self._settings_payload(), # 转为字典发给前端，密钥只返回保存状态。
             "asset_port": self.file_mgr.get_port(),
             "remote_image_cache": self.file_mgr.get_remote_cache_stats(),
-            "context_healthy": False, 
+            "context_healthy": bool(self.active_context and self.active_context.is_healthy),
             "health_report": {},
             "all_mods": [],  # 返回过滤后的列表
             "disabled_mods": [],
