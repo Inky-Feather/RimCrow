@@ -1,14 +1,19 @@
-"""RimCrow MCP Server — 让 CLI agent(如 ZCode)直接读取数据、替人操作。
+"""RimCrow MCP Server — 让 CLI / AI agent 读取数据并在用户确认后操作。
 
-复用 backend.api.API 的 391 个既有方法(无 GUI 实例化,同 --browser 模式),
-按「只读 / 写 / 高风险」分组暴露精选工具,通过 Model Context Protocol(stdio)
+复用 backend.api.API 的既有方法(无 GUI 实例化,同 --browser 模式),
+按「只读 / 写 / 高风险」分组暴露 22 个精选工具,通过 Model Context Protocol(stdio)
 给 agent 调用。启动方式(在项目根目录):
 
-    uv run python -m backend.mcp_server      # stdio 传输(默认)
+    uv run python -m backend.mcp_server --dry-run   # 只打印工具清单后退出
+    uv run python -m backend.mcp_server             # stdio 传输(默认)
 
-在 ZCode 等 MCP 客户端中注册(stdio):
+在支持 stdio 的 MCP 客户端中注册:
     command: <项目根>/.venv/Scripts/python.exe
-    args:    -m backend.mcp_server
+    args:    ["-m", "backend.mcp_server"]
+    cwd:     <项目根>
+
+机器可读的工具说明以本文件的 TOOL_SPECS 与函数签名为准；完整人工指南见
+doc/MCP接口说明.md，Agent 操作手册见 doc/AI使用说明.md。
 """
 
 import argparse
@@ -103,15 +108,18 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "name": "read_logs",
         "risk": "只读",
         "desc": (
-            "[只读] 分页读取系统日志(JSONL),适合错误排查与 AI 诊断。"
-            "参数 log_type / filename 从 list_log_files 等来源获取,缺省按 active 档案。"
+            "[只读] 分页读取日志,适合错误排查与 AI 诊断。log_type='app' 读取应用日志"
+            "(如 app.log);其他值按游戏日志处理(建议 'game'),支持 Player.log、"
+            "Player-prev.log、RimCrow_Realtime.log、RimCrow_Realtime-prev.log。"
+            "当前工具集不提供/不要求调用 list_log_files;filename 直接传上述已知文件名。"
+            "返回 data.blocks/has_more/total_pages/current_page;默认读取 active 档案。"
         ),
     },
     {
         "method": "mod_settings_get_overview",
         "name": "get_settings_overview",
         "risk": "只读",
-        "desc": "[只读] 获取模组设置概览。",
+        "desc": "[只读] 读取当前环境下官方 ModSettings 配置文件总览。",
     },
     {
         "method": "groups_get",
@@ -134,7 +142,10 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "method": "auto_sort_mods",
         "name": "sort_mods",
         "risk": "写",
-        "desc": "[写] 对传入的激活模组 ID 列表执行自动排序,返回 sorted_ids / warnings。",
+        "desc": (
+            "[写/试算] 对传入的完整激活模组 ID 列表执行自动排序试算,返回 sorted_ids / "
+            "auto_activated / warnings;本工具不写盘,需用户确认后另调 save_load_order 才保存。"
+        ),
     },
     {
         "method": "load_order_save_with_token",
@@ -193,7 +204,8 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "name": "create_backup",
         "risk": "高风险",
         "desc": (
-            "[高风险] 把加载顺序备份为文件(ModsConfig.xml 风格)到指定目录。"
+            "[高风险] 将已有的备份文件另存到已存在的目标目录(复制并自动生成唯一文件名),"
+            "不会新建备份。path 必须是 list_backups 返回的已有备份路径;"
             "会写磁盘文件,请确认 target_dir 正确后再调用。"
         ),
     },
@@ -202,8 +214,9 @@ TOOL_SPECS: list[dict[str, Any]] = [
         "name": "activate_profile",
         "risk": "高风险",
         "desc": (
-            "[高风险] 切换当前游戏档案(profile),会影响后续所有操作的作用域,"
-            "切换后请用 list_mods / get_load_order 重新读取状态。"
+            "[高风险] 切换当前游戏档案(profile),会影响后续所有操作的作用域。"
+            "失败时会尝试回退 default 并返回错误码;无论成功失败,之后都请用 "
+            "list_mods / get_load_order 重新读取状态。"
         ),
     },
     {
@@ -260,7 +273,7 @@ def _event_dispatcher(event_name: str, data: Any) -> None:
     try:
         _event_queue.put_nowait({"event": event_name, "data": data})
     except queue.Full:
-        pass  # 队列满时丢弃旧事件,不影响主流程
+        pass  # 队列满时丢弃新事件,不影响主流程
 
 
 def _install_event_bridge() -> None:
@@ -277,8 +290,8 @@ def _install_event_bridge() -> None:
 def wait_event(event_name: str, timeout: float = 60.0) -> str:
     """[只读] 等待某个后端事件(如 \"scan-complete\")到达,超时返回 timeout 状态。
 
-    事件在调用方连接期间实时推送;用于 scan_mods 等异步操作完成后的确认。
-    已积压的旧事件会被消费丢弃,只有等待期间到达的匹配事件才会命中。
+    用于 scan_mods 等异步操作完成后的确认。调用时队列中已存在的匹配事件会
+    立即命中并返回;等待期间到达的不匹配事件会被消费丢弃;超时返回 timeout。
     """
     deadline = time.monotonic() + max(0.0, float(timeout))
     while True:
