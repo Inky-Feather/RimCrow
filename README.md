@@ -8,16 +8,29 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 
 ![主界面](./doc/assets/主界面.png)
 
+## 分支提交说明
+
+> 本仓库当前作为**功能分支 `feat/mcp-server`** 提交给上游评审，在 1.7 适配基础上新增内置 MCP Server，不随附官方预编译发布包。
+
+- **基线**：上游 `Inky-Feather/RimCrow` 的 `main`（`9074060`），并已合并 RimWorld 1.7（Waylith）适配：Waylith `Player.log` 解析、版本兼容继承口径统一、`get_initial_data` 健康状态口径修正、版本号 `0.24.20`。
+- **本分支新增**：内置 MCP Server（`backend/mcp_server.py`，stdio 传输，22 个工具，含只读、写与高风险分级）及 [MCP 接口说明](./doc/MCP接口说明.md)、[AI 使用说明](./doc/AI使用说明.md)。
+- **提交范围**：MCP Server、使用/接口文档与对应测试，以及同步过来的 1.7 适配与测试；不包含打包产物、大版本升级或跨平台 1.7 适配。
+- **验证结论**：Windows 上以 RimWorld 1.7.5041 做过自动化测试、隔离副本启动与桌面 GUI 冒烟；MCP 侧完成 22 工具列举、stdio 冒烟、隔离沙箱真实 1.7 数据只读验证。辅助工具模组的实时事件桥未在 1.7 实机验证，macOS / Linux 未验证。详见 [MCP 接口说明](./doc/MCP接口说明.md) 与下方 [RimWorld 1.7（Waylith）适配状态](#rimworld-17waylith适配状态)。
+- **如何试用**：按 [分支开发与本地运行](#分支开发与本地运行) 从源码运行；外部 CLI / AI Agent 接入见 [AI 使用说明](./doc/AI使用说明.md) 与 [MCP 接口说明](./doc/MCP接口说明.md)。只想稳定使用模组管理器时，请使用 [上游发布版与升级参考](#上游发布版与升级参考)；上游发布包**不包含**本分支改动。
+- **如何提交**：将本分支推送到贡献者 fork 后向上游 `main` 发起 Pull Request，不直接推送上游 `main` 或 `dev`。
+
 ## 阅读导航
 
-- 第一次使用：先看 [发布版下载与升级](#发布版下载与升级)、[普通用户快速上手](#普通用户快速上手)，再看 [快速上手](./doc/01-快速上手.md)。
+- 评审 / 试用本分支：先看 [分支提交说明](#分支提交说明)、[分支开发与本地运行](#分支开发与本地运行)，再按需阅读下面各功能说明。
+- AI / CLI 调用 MCP：看 [AI 使用说明](./doc/AI使用说明.md)（助手操作手册）与 [MCP 接口说明](./doc/MCP接口说明.md)（工具清单、注册方式与验证范围）。
+- 第一次使用（上游稳定版）：先看 [上游发布版与升级参考](#上游发布版与升级参考)、[普通用户快速上手](#普通用户快速上手)，再看 [快速上手](./doc/01-快速上手.md)。
 - 路径和启动：看 [环境管理与路径说明](./doc/02-环境管理与路径说明.md)，适合处理多环境、Steam 启动、工坊挂载和快捷方式。
 - 列表和排序：看 [模组列表与加载顺序说明](./doc/04-模组列表与加载顺序说明.md)、[自动排序与规则说明](./doc/05-自动排序与规则说明.md)。
 - 下载和来源：看 [工坊与下载来源说明](./doc/03-工坊与下载来源说明.md)，适合区分 Steam 订阅、SteamCMD、合集、Git 和 zip 来源。
 - 备份和迁移：看 [备份与导入导出说明](./doc/06-备份与导入导出说明.md)，适合恢复列表、导入分享码、换电脑和打包 Mod。
 - 排错和 AI：看 [日志排错与 AI 诊断说明](./doc/08-日志排错与AI诊断说明.md)，适合处理红字、坏档、启动失败和日志分析。
 - 贴图优化：看 [贴图优化说明](./doc/07-贴图优化说明.md)。
-- 开发和翻译：看 [开发与本地运行](#开发与本地运行)、[Steamworks 运行库](#steamworks-运行库)、[多语言与翻译贡献](#多语言与翻译贡献)。
+- 开发和翻译：看 [分支开发与本地运行](#分支开发与本地运行)、[Steamworks 运行库](#steamworks-运行库)、[多语言与翻译贡献](#多语言与翻译贡献)。
 
 ## 兼容状态
 
@@ -29,11 +42,16 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 
 ### RimWorld 1.7（Waylith）适配状态
 
-- **Windows：已验证（1.7.5041）**。支持定位并解析 Waylith 引擎新格式的 `Player.log`（含元信息头、时间戳、级别、堆栈与错误分类）；规则判定、导入校验与工坊筛选统一采用「精确匹配优先，最近较低版本继承」口径，避免仅声明支持 1.6 的模组在 1.7 下被误判为不兼容。验证范围为后端启动链路与自动化测试，未覆盖桌面 GUI 的完整点击链路与视觉验收。
+- **Windows：已验证（1.7.5041）**。
+  - 后端：支持定位并解析 Waylith 引擎新格式的 `Player.log`（含元信息头、时间戳、级别、堆栈与错误分类）；规则判定、导入校验与工坊筛选统一采用「精确匹配优先，最近较低版本继承」口径，避免仅声明支持 1.6 的模组在 1.7 下被误判为不兼容。
+  - 实机 / GUI 冒烟：在隔离副本中通过桌面界面新建独立临时 profile，启动 RimWorld 1.7.5041 到主菜单；管理器自动进入静默页，游戏日志入口能读取到新生成的 1.7 `Player.log`（含时间戳、级别与堆栈）。`get_initial_data` 顶层 `data.context_healthy` 与当前档案健康状态保持一致。
+  - 验证渠道：隔离副本 + 临时 profile / 临时数据；MCP 的只读工具在隔离沙箱的真实 1.7 数据副本上验证，写入类工具仅在自动化测试与临时副本中验证，未在发布包或用户真实档案上执行写入测试。MCP 侧详见 [MCP 接口说明](./doc/MCP接口说明.md)。
 - **macOS / Linux：未验证**。尚未取得这两个平台的 RimWorld 1.7 样本，1.7 相关路径与日志适配未在这两个平台验证，不承诺支持。
 - **已知限制**：
+  - 辅助工具模组的实时日志流（`RimCrow_Realtime.log` 的 JSONL 事件桥）未做 1.7 实机验证，因为辅助工具模组未随主仓提供；已验证的是日志页读取新生成的 `Player.log` 及其解析结果，以及 MCP 通过 `wait_event` / `read_logs` 的协议层测试。
   - `-savedatafolder`：1.7.5041 实测对 `Config`、`HardwareProfile`、`ShaderCache`、`Saves` 生效（不污染默认存档目录），但 Waylith 的 `Player.log` 仍写入默认的 `AppData/LocalLow/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log`，不会跟随自定义档案目录；日志采集仍应读取默认日志位置。
   - `-popupwindow`：实测 1.7.5041 携带该参数可正常启动并写出日志，但未对窗口边框/全屏效果做视觉验证；不宣称 1.7 原生支持无边框，界面文案与默认参数保持原样。
+  - 本分支只通过源码方式验证，未重新生成、签名或验证冻结的发布包；打包脚本沿用上游流程。
 
 ## 主要功能
 
@@ -49,11 +67,14 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 - 游戏日志查看、错误聚类、文件内容搜索和 AI 日志诊断辅助；详细说明见 [日志排错与 AI 诊断说明](./doc/08-日志排错与AI诊断说明.md)。
 - AI 批量生成模组别名，支持长文本动态裁切、Token 分块、并发限流和实时进度反馈。
 - 多语言界面、翻译模式、用户覆盖语言包和外部翻译工作文件导入导出。
+- 内置 MCP Server（本分支新增，stdio 传输，22 个工具）：让外部 CLI / AI Agent 直接读取档案、模组、加载顺序、备份、分组、日志与设置，并在确认后执行扫描、排序、保存、分组维护等操作；工具按只读 / 写 / 高风险分级；详细说明见 [MCP 接口说明](./doc/MCP接口说明.md)，助手操作手册见 [AI 使用说明](./doc/AI使用说明.md)。
 
 
-## 发布版下载与升级
+## 上游发布版与升级参考
 
-不参与开发时，建议直接使用发布版，不需要配置 Python、Node.js 或前端构建环境。
+以下下载渠道与发布包属于上游 `Inky-Feather/RimCrow`，用于稳定使用或作为本分支的对照基线。**本分支 `feat/mcp-server` 不发布自己的官方安装包，上游现有发布包也不包含本分支的 1.7 适配改动与 MCP Server**；需要试用请按 [分支开发与本地运行](#分支开发与本地运行) 从源码运行或自行构建。
+
+不参与开发时，建议直接使用上游发布版，不需要配置 Python、Node.js 或前端构建环境。
 
 ### 下载渠道
 
@@ -84,7 +105,7 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 ## 普通用户快速上手
 
 1. 准备 RimWorld 本体和需要管理的模组环境。
-2. 下载发布版并完整解压。
+2. 稳定使用请下载上游发布版并完整解压；试用本分支请按 [分支开发与本地运行](#分支开发与本地运行) 从源码启动（上游发布包不含 1.7 适配与 MCP Server）。外部工具接入直接看 [MCP 接口说明](./doc/MCP接口说明.md)。
 3. 首次启动后确认游戏本体、用户数据、Workshop 和管理器库路径。
 4. 执行模组扫描，确认工坊、本地和管理器库模组都能正常显示。
 5. 使用列表、分组、标签、规则和自动排序整理加载顺序。
@@ -125,13 +146,19 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 - 不需要联网的本地列表管理、排序、备份等功能仍可本地使用。
 - 分享日志、配置或导出包前，建议自行检查是否包含本地路径、模组清单、游戏日志或其它个人信息。
 
-## 开发与本地运行
+## 分支开发与本地运行
 
 ### 分支说明
 
-- `main` 分支跟随发布打包和存档节点，适合查看相对稳定的发布状态，但不代表最新开发进度。
-- `dev` 分支是当前最新开发分支。准备提交代码、文档或跟进最新功能时，建议基于 `dev` 分支开始。
-- 普通用户优先使用发布版下载渠道，不建议直接从开发分支运行未打包代码。
+| 分支 | 定位 |
+| --- | --- |
+| `feat/mcp-server`（本分支） | 在 RimWorld 1.7（Waylith）适配基础上新增内置 MCP Server 的贡献分支，基线为上游 `main` 的 `9074060`（已合并 1.7 适配），用于向上游发起 Pull Request。 |
+| 上游 `main` | 跟随上游发布打包和存档节点的稳定基线，不等于本分支内容。 |
+| 上游 `dev` | 上游最新开发分支；向本分支补充代码时如遇冲突，可参考 `dev` 的最新实现，但不要直接合并进上游分支。 |
+
+- 本分支的评审入口是上方的 [分支提交说明](#分支提交说明)；提交前请确认 `git status` 干净、后端 `pytest`、前端版本兼容测试与 MCP 冒烟通过。
+- 普通用户优先使用上游发布版；本分支没有官方预编译包，直接从源码运行或自行打包仅用于评审和试用 1.7 适配与 MCP Server。
+- 本分支在 1.7 适配之外新增 MCP Server（`backend/mcp_server.py`、`scripts/smoke_mcp.py`、`tests/test_mcp_server.py` 及 MCP / AI 文档），不包含辅助工具模组或跨平台 1.7 适配，请不要把其它分支或本地未提交改动混入 PR。
 
 ### 技术栈
 
@@ -152,15 +179,18 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 | WebView2 Runtime | 桌面模式必需 | 不需要 | 不需要 |
 | Steamworks SDK | 完整 Steam 客户端工坊功能需要 | 需要自行编译 | 需要自行编译 |
 
-### 克隆源码
+### 获取本分支源码
 
-拉取仓库和子模块。开发和提交建议基于 `dev`：
+本分支向上游提交前，源码位于贡献者 fork 的 `feat/mcp-server` 分支；从上游仓库无法直接检出该分支时，请把下面的 `<fork 地址>` 换成实际提交 PR 的 fork 地址：
 
 ```powershell
-git clone --recurse-submodules https://github.com/Inky-Feather/RimCrow
+git clone --recurse-submodules <fork 地址>
 cd RimCrow
-git switch dev
+git fetch origin feat/mcp-server
+git switch feat/mcp-server
 ```
+
+如果只需要对照上游稳定分支，可克隆 `https://github.com/Inky-Feather/RimCrow` 并切到 `main`；不要基于上游 `main` 直接开发本分支的新改动，也不要把本分支的提交推送到上游 `main`。
 
 如果克隆时没有带 `--recurse-submodules`，在仓库目录补执行：
 
@@ -226,6 +256,17 @@ uv run python main.py --browser
 uv run python main.py --reset-window-state
 ```
 
+### 运行 MCP Server（本分支新增）
+
+MCP Server 是独立的无窗口进程，与桌面应用共享同一份 SQLite 数据；外部 CLI / AI Agent 通过 stdio 接入，不依赖桌面 GUI 打开。以下命令在项目根目录执行：
+
+```powershell
+uv run python -m backend.mcp_server            # 进入 MCP 服务（stdio，由宿主启动）
+uv run python -m backend.mcp_server --dry-run  # 只打印工具清单后退出
+```
+
+启动前请先在桌面应用中完成档案配置并确认数据目录；未配置档案的全新环境会处于锁定模式，读取类工具返回 `context_healthy=False` 而不是数据。MCP 宿主配置（stdio command/args/cwd）、22 个工具的参数与风险分级、只读/写入注意事项见 [MCP 接口说明](./doc/MCP接口说明.md)；AI 助手侧的操作手册见 [AI 使用说明](./doc/AI使用说明.md)。
+
 ## Steamworks 运行库
 
 Steamworks 相关功能需要两类文件：
@@ -273,6 +314,34 @@ tools/steamworks/
 ```powershell
 uv run pytest -q tests
 ```
+
+本分支（Windows / RimWorld 1.7.5041）重点回归项：
+
+```powershell
+# 后端：Waylith 日志解析、版本继承口径、导入校验、工坊筛选、context_healthy 口径
+uv run pytest -q tests/test_game_logs_waylith.py tests/test_version_compat.py tests/test_import_check.py tests/test_workshop_selection.py tests/test_profile_and_scanner.py
+
+# 前端：版本兼容 / 生效版本选择
+cd frontend
+node --test tests/versionCompat.test.mjs
+```
+
+说明：完整测试套件中若出现与 1.7 适配无关的既有失败（例如打包脚本相关的平台 / 环境用例），请在 PR 中如实说明，不要通过修改断言让测试变绿。
+
+MCP 相关验证命令（在项目根目录执行）：
+
+```powershell
+# 协议与工具注册单元测试（15 项）
+uv run --frozen python -m pytest tests/test_mcp_server.py -q
+
+# 列出 MCP 工具（应输出 22 个工具）
+uv run --frozen python scripts/smoke_mcp.py __list__
+
+# 调用只读工具做冒烟
+uv run --frozen python scripts/smoke_mcp.py list_profiles
+```
+
+`smoke_mcp.py` 会以无窗口 `browser` 运行模式实例化后端，在项目根目录生成被 `.gitignore` 忽略的 `data/` 等运行目录，并占用一个随机本地端口（退出后释放）；不要把它指向真实用户档案做写入测试。MCP 的只读工具已在隔离沙箱的真实 1.7 数据副本上验证，写入类仅在自动化测试与临时副本中验证。更完整的验证范围与已知限制见 [MCP 接口说明](./doc/MCP接口说明.md)。
 
 ### 多语言同步与校验
 
@@ -356,7 +425,9 @@ uv run python scripts/locale_workfile.py <workfile> --import
 
 导入只会写入 `data/locales/<language>.json`，不会覆盖内置语言包。外部翻译文件适合先导出完整中文或其它参考语言，再交给翻译工具、人工校对或第三方协作处理。
 
-## 打包
+## 打包（自行构建，非本分支交付物）
+
+本分支不附带官方发布包，也未重新验证冻结产物；下面的上游打包脚本仅作为自行构建参考。构建产物只用于本地评审 / 测试，不要当作上游官方发布包分发。
 
 ### PyInstaller
 
@@ -491,7 +562,7 @@ main.py     应用入口
 - [ ] 当本地模组描述不足时，允许 AI 使用工坊描述作为补充输入
 - [x] 优化 AI 报错提示，统一日志上下文与用户可读说明
 - [ ] AI 搜索推荐、AI 分组、AI 标签分类和操作前确认流程
-- [ ] MCP 集成，方便后续接入外部工具和自动化流程
+- [x] MCP 集成，方便后续接入外部工具和自动化流程（本分支提供内置 MCP Server，见 [MCP 接口说明](./doc/MCP接口说明.md)）
 
 </details>
 
@@ -529,7 +600,7 @@ main.py     应用入口
 - [ ] 统一数据模型后复查共存部署链接冲突风险
 - [ ] 改进代码文件结构与功能组织形式，实现插件化结构管理
 - [ ] 优化运行期内存占用，重点关注大型列表、图片缓存、外置数据库和日志分析场景
-- [ ] 提供对外 MCP 接口或其它接口，让外部 AI 工具可直接调用管理器功能
+- [x] 提供对外 MCP 接口或其它接口，让外部 AI 工具可直接调用管理器功能（本分支已提供 MCP Server 22 个工具；仅验证了 Windows 1.7.5041 环境，限制见 [MCP 接口说明](./doc/MCP接口说明.md)）
 
 </details>
 

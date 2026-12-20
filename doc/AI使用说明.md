@@ -1,5 +1,7 @@
 # RimCrow MCP 助手 — AI 操作手册
 
+> **分支与验证范围**：本文档属于贡献分支 `feat/mcp-server`（用于向上游 `Inky-Feather/RimCrow` 提交 PR 评审，不是上游发布版，不随附官方预编译包）。分支在 1.7 适配基础上内置 MCP Server（22 个工具，stdio 传输）；已在 Windows + RimWorld 1.7.5041 上验证 stdio 冒烟与隔离副本的只读工具调用，写入类仅自动化测试/临时副本验证；辅助工具模组的实时事件桥未在 1.7 实机验证，macOS / Linux 未验证。详见 [MCP 接口说明](./MCP接口说明.md)。
+>
 > **用法**:把本文档内容完整发给你的 AI 助手。如果助手支持 MCP 工具调用(MCP 客户端),它会自动获得 `mcp__rimcrow__*` 工具,按本文档规则帮你管理 RimWorld 模组。
 >
 > 适用对象:RimCrow(RimWorld 模组管理器,已配置 MCP Server)的使用者。
@@ -12,22 +14,22 @@ RimCrow 的 MCP 服务是一个独立的小程序(MCP Server)。**要让 AI 助�
 
 ### 0.1 确认服务程序存在
 
-- **打包版用户**:检查 RimCrow 安装目录下有没有 `rimcrow-mcp.exe`(例如 `C:\RimCrow\rimcrow-mcp.exe`)。没有就从发布包复制过来。
-- **源码版用户**:项目根目录有 Python 环境,服务入口是 `backend/mcp_server.py`,用 `python -m backend.mcp_server` 启动。
+- **源码版（本分支推荐，唯一实际验证的方式）**：在仓库根目录完成依赖安装（`uv sync` 或等价方式）后，服务入口是 `backend/mcp_server.py`，用 `python -m backend.mcp_server` 启动；下文 `<项目根>` 指你本机的仓库根目录绝对路径。
+- **自行构建的打包版（本分支不随附）**：本分支不发布官方预编译包，也未验证冻结产物。如果你自行构建的打包产物中包含 `rimcrow-mcp.exe`（例如位于 `<安装目录>\rimcrow-mcp.exe`），可按同样方式注册；若没有该文件，请改用上面的源码版命令，不要从上游发布包中寻找 MCP 入口（上游发布包不含 MCP Server）。
 
 ### 0.2 在 AI 客户端里注册(通用步骤)
 
 打开 AI 客户端的 **设置 → MCP / 模型上下文协议 / 扩展 / 插件** 页面,添加一个 **stdio(命令行)** 类型的服务器,填以下内容:
 
-| 配置项 | 打包版(推荐) | 源码版 |
-|--------|--------------|--------|
+| 配置项 | 源码版（本分支推荐） | 自行构建的打包版（若有，未验证） |
+|--------|----------------------|--------------------------------|
 | 名称(Name) | `RimCrow` | `RimCrow` |
 | 类型(Type) | `stdio` / `command` | `stdio` / `command` |
-| 命令(Command) | `C:\RimCrow\rimcrow-mcp.exe` | `C:\工作区\rimcrow\.venv\Scripts\python.exe` |
-| 参数(Args) | *(留空)* | `-m backend.mcp_server` |
-| 工作目录(CWD) | `C:\RimCrow` | `C:\工作区\rimcrow` |
+| 命令(Command) | `<项目根>\.venv\Scripts\python.exe`（或 `uv run python`） | `<安装目录>\rimcrow-mcp.exe` |
+| 参数(Args) | `-m backend.mcp_server` | *(留空)* |
+| 工作目录(CWD) | `<项目根>`（替换为本机实际绝对路径） | `<安装目录>` |
 
-如果客户端支持直接粘贴 JSON 配置,格式如下(以打包版为例):
+如果客户端支持直接粘贴 JSON 配置,格式如下(以源码版为例;请把 `C:\\work\\RimCrow` 替换为你本机的 `<项目根>` 绝对路径):
 
 ```json
 {
@@ -35,9 +37,9 @@ RimCrow 的 MCP 服务是一个独立的小程序(MCP Server)。**要让 AI 助�
     "servers": {
       "rimcrow": {
         "type": "stdio",
-        "command": "C:\\RimCrow\\rimcrow-mcp.exe",
-        "args": [],
-        "cwd": "C:\\RimCrow",
+        "command": "C:\\work\\RimCrow\\.venv\\Scripts\\python.exe",
+        "args": ["-m", "backend.mcp_server"],
+        "cwd": "C:\\work\\RimCrow",
         "timeoutMs": 60000
       }
     }
@@ -45,7 +47,7 @@ RimCrow 的 MCP 服务是一个独立的小程序(MCP Server)。**要让 AI 助�
 }
 ```
 
-> 要点:命令必须是**绝对路径**;打包版和源码版**不要混用**(数据目录跟随服务程序所在位置)。
+> 要点:命令必须是**绝对路径**（或确认客户端能找到 `uv`）；`cwd` 必须是仓库根目录。源码版与自行构建的打包版**不要混用**(数据目录跟随服务程序所在位置)。如果你的 Python 环境不是 `.venv`，把 command 换成对应解释器的绝对路径，或使用 `uv run python` 作为启动命令。
 
 ### 0.3 重启 AI 客户端
 
@@ -54,7 +56,7 @@ RimCrow 的 MCP 服务是一个独立的小程序(MCP Server)。**要让 AI 助�
 ### 0.4 验证是否连上
 
 - ✅ 成功:AI 的工具列表里出现 `mcp__rimcrow__*` 开头的 22 个工具;你可以直接问 AI "你能操作 RimCrow 吗?"
-- ❌ 失败:检查 ①命令路径是否正确(绝对路径) ②客户端已重启 ③服务程序能独立运行(双击 `rimcrow-mcp.exe --dry-run` 会打印工具列表)。仍不行,把报错发给 RimCrow 作者。
+- ❌ 失败:检查 ①命令与 `cwd` 是否正确（仓库根目录绝对路径） ②客户端已重启 ③服务程序能独立运行：源码版在仓库根目录执行 `uv run python -m backend.mcp_server --dry-run` 会打印工具列表（自行构建的 `rimcrow-mcp.exe --dry-run` 同理，但本分支不随附该文件）。仍不行,把报错发给 RimCrow 作者。
 
 ---
 
@@ -187,4 +189,4 @@ create_group(name, color) + add_mods_to_group(group_id, mod_ids)
 
 ---
 
-*本文档由 RimCrow 项目提供,配套用户说明见《用户使用说明》。*
+*本文档由 RimCrow 项目提供,配套用户说明见《用户使用说明》；MCP 工具清单、stdio 配置与验证范围见 [MCP 接口说明](./MCP接口说明.md)，仓库分支与运行说明见 [README](../README.md)。*

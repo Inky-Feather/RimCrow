@@ -138,6 +138,8 @@ The log center has a **Use Helper Tool Mods** switch. When enabled, RimCrow can 
 
 Most users can keep the default. Disable it only when you explicitly do not want any helper mod added.
 
+> **RimWorld 1.7 (Waylith) note:** This branch verifies that the log center reads and parses the newly generated `Player.log` on 1.7. The helper tool mod's real-time log stream (the JSONL event bridge for `RimCrow_Realtime.log`) has not been live-tested on 1.7, because the helper tool mod is not shipped in the main repository. On 1.7, rely on `Player.log` in the game log page rather than the real-time event stream.
+
 ## File Content Search
 
 File content search is useful for finding:

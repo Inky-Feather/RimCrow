@@ -7,6 +7,7 @@ const {
   VerticalAlign,
 } = require("docx");
 const fs = require("fs");
+const path = require("path");
 
 // ── 常量与工具函数(来自 design-system.md R1 配方)─────────────────────────
 const NB = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
@@ -280,27 +281,27 @@ const doc = new Document({
         h1("二、安装与配置(让 AI 认识 RimCrow)"),
         body("MCP 服务是一个独立的小程序。要让 AI 助手\u201c意识到\u201d它能操作 RimCrow,需要把这个小程序注册到你的 AI 客户端里。注册一次即可,以后 AI 每次启动都会自动连上。"),
         h2("2.1 确认服务程序存在"),
-        bullet("打包版:检查 RimCrow 安装目录下有没有 rimcrow-mcp.exe(例如 C:\\RimCrow\\rimcrow-mcp.exe)。没有就从发布包复制过来。"),
-        bullet("源码版:项目根目录有 Python 环境,服务入口是 backend/mcp_server.py。"),
+        bullet("源码版(本分支推荐,也是唯一实际验证的方式):在仓库根目录完成依赖安装后,服务入口是 backend/mcp_server.py,用 python -m backend.mcp_server 启动。下文 <项目根> 指你本机的仓库根目录绝对路径。"),
+        bullet("自行构建的打包版(本分支不随附官方包,也未验证冻结产物):如果你自建产物中包含 rimcrow-mcp.exe(例如位于 <安装目录>\\rimcrow-mcp.exe),可按相同方式注册;若没有该文件请改用源码版。上游发布包不包含 MCP Server。"),
         h2("2.2 在 AI 客户端里注册"),
         body("打开 AI 客户端的\u201c设置 \u2192 MCP / 模型上下文协议 / 扩展\u201d页面,添加一个\u201c命令行(stdio)\u201d类型的服务器:"),
         makeTable(
-          ["配置项", "打包版(推荐)", "源码版"],
+          ["配置项", "源码版(本分支推荐)", "自行构建的打包版(若有,未验证)"],
           [
             ["名称", "RimCrow", "RimCrow"],
             ["类型", "stdio / command", "stdio / command"],
-            ["命令", "C:\\RimCrow\\rimcrow-mcp.exe", "C:\\工作区\\rimcrow\\.venv\\Scripts\\python.exe"],
-            ["参数", "(留空)", "-m backend.mcp_server"],
-            ["工作目录", "C:\\RimCrow", "C:\\工作区\\rimcrow"],
+            ["命令", "<项目根>\\.venv\\Scripts\\python.exe(或 uv run python)", "<安装目录>\\rimcrow-mcp.exe"],
+            ["参数", "-m backend.mcp_server", "(留空)"],
+            ["工作目录", "<项目根>(替换为本机绝对路径)", "<安装目录>"],
           ]
         ),
-        body("支持直接粘贴 JSON 的客户端,格式如下(打包版示例):"),
-        codeBlock("{ \"mcp\": { \"servers\": { \"rimcrow\": { \"type\": \"stdio\",\n  \"command\": \"C:\\\\RimCrow\\\\rimcrow-mcp.exe\",\n  \"args\": [], \"cwd\": \"C:\\\\RimCrow\",\n  \"timeoutMs\": 60000 } } } }"),
-        body("要点:命令必须是绝对路径;打包版和源码版不要混用(数据目录跟随服务程序所在位置)。"),
+        body("支持直接粘贴 JSON 的客户端,格式如下(源码版示例,请把 C:\\\\work\\\\RimCrow 替换为你的 <项目根>):"),
+        codeBlock("{ \"mcp\": { \"servers\": { \"rimcrow\": { \"type\": \"stdio\",\n  \"command\": \"C:\\\\work\\\\RimCrow\\\\.venv\\\\Scripts\\\\python.exe\",\n  \"args\": [\"-m\", \"backend.mcp_server\"],\n  \"cwd\": \"C:\\\\work\\\\RimCrow\", \"timeoutMs\": 60000 } } } }"),
+        body("要点:命令必须是绝对路径;cwd 必须是仓库根目录;源码版与自行构建的打包版不要混用(数据目录跟随服务程序所在位置)。"),
         h2("2.3 重启并验证"),
         bullet("保存配置后重启 AI 客户端(或新开对话)——MCP 工具在会话启动时加载,不重启看不到。"),
         bullet("验证:AI 工具列表出现 mcp__rimcrow__ 开头的 22 个工具,或直接问 AI\u201c你能操作 RimCrow 吗?\u201d"),
-        bullet("失败排查:检查命令路径是否为绝对路径、客户端是否重启、服务程序能否独立运行(命令行执行 rimcrow-mcp.exe --dry-run 会打印工具列表)。"),
+        bullet("失败排查:检查命令路径与 cwd 是否正确、客户端是否重启、服务程序能否独立运行(源码版在仓库根目录执行 uv run python -m backend.mcp_server --dry-run 会打印工具列表;自行构建的 rimcrow-mcp.exe --dry-run 同理)。"),
 
         h1("三、你能做什么"),
         makeTable(
@@ -364,6 +365,7 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then((buf) => {
-  fs.writeFileSync("C:\\工作区\\rimcrow\\doc\\用户使用说明.docx", buf);
+  const outPath = path.join(__dirname, "..", "用户使用说明.docx");
+  fs.writeFileSync(outPath, buf);
   console.log("生成完成: doc/用户使用说明.docx");
 });

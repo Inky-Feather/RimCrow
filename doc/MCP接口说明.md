@@ -1,19 +1,31 @@
 # RimCrow MCP 接口说明
 
+> **分支说明**：本文档属于贡献分支 `feat/mcp-server`（基于上游 `Inky-Feather/RimCrow` `main`，同步了 1.7 适配提交）。本分支用于向上游提交 PR 评审，不是上游发布版，不随附官方预编译发布包；上游现有发布包也不包含 MCP Server 或 1.7 适配。运行方式见仓库根 [README](../README.md)，助手侧操作手册见 [AI使用说明](./AI使用说明.md)。
+
 RimCrow 内置一个 **MCP Server**(Model Context Protocol,stdio 传输),让 ZCode 这类 CLI agent 不依赖桌面 GUI,直接读取应用数据并替用户执行操作。
 
 - 代码：`backend/mcp_server.py`
+- 冒烟脚本：`scripts/smoke_mcp.py`
+- 测试：`tests/test_mcp_server.py`
 - 依赖：`mcp>=2.1.1`(已加入 pyproject.toml)
-- 适用版本：与主仓 1.7 适配同步，见下方「1.7 适配与验证范围」
+- 适用分支：`feat/mcp-server`；与主仓 1.7 适配同步，见下方「1.7 适配与验证范围」
 
 ---
 
 ## 1.7 适配与验证范围
 
-- 本分支已合并主仓 1.7 适配：Waylith 引擎 `Player.log` 解析、版本继承兼容口径（规则判定/导入校验/工坊筛选）、版本号 `0.24.20`，并保留 MCP Server 22 个工具与事件桥。
-- **已验证平台：Windows**（RimWorld 1.7.5041）。验证范围：`tests/test_mcp_server.py` 15 项通过；`scripts/smoke_mcp.py __list__` 返回 22 个工具、`list_profiles` 返回 `success`；后端 `Player.log` 解析与版本继承口径有自动化测试。未覆盖桌面 GUI 完整点击链路与视觉验收。
+- 本分支已合并主仓 1.7 适配：Waylith 引擎 `Player.log` 解析、版本继承兼容口径（规则判定/导入校验/工坊筛选）、`get_initial_data` 顶层 `data.context_healthy` 健康状态口径修正、版本号 `0.24.20`，并保留 MCP Server 22 个工具与事件桥。
+- **已验证平台：Windows**（RimWorld 1.7.5041）。
+  - **自动化测试**：`tests/test_mcp_server.py` 15 项通过；`get_initial_data` 的 `context_healthy` 口径回归 3 项通过（与 MCP 套件合计 18 passed）；后端 Waylith `Player.log` 解析与版本继承口径有自动化测试。
+  - **MCP 入口与协议**：`scripts/smoke_mcp.py __list__` 返回 22 个工具、`list_profiles` 返回 `success`；stdio JSON-RPC 握手与工具调用通过。
+  - **实数据只读验证**：在隔离沙箱中，用真实 1.7 数据副本完成只读工具级验证（`get_initial_data`、`list_mods`、`list_profiles`、`get_load_order`、`list_backups`、`get_groups`、`get_settings_overview`、`read_logs` 等）；健康档案返回 `healthy=true`、`game_version=1.7.5041 rev1065`，`get_initial_data` 顶层 `data.context_healthy` 已与 `list_mods.data.context_healthy` 一致为 `true`；`Player-prev.log` 分页解析时间戳/级别/堆栈正常。写入类工具只在自动化测试与临时副本中验证，未对用户真实档案执行写入。
+  - **桌面 GUI 联动**：在隔离副本与新建的独立临时 profile 中，从桌面界面两次启动 RimWorld 1.7.5041 到主菜单（`-savedatafolder` 指向临时 profile），RimCrow 自动进入静默页，点击「查看游戏日志」读取到新生成的 1.7 `Player.log`（含时间戳、级别与堆栈）；未对发布包或用户真实 Default 档案做写入测试。
+  - **完整套件参考**：合并后 MCP 分支全量后端套件 `1346 passed / 1 failed / 131 subtests passed`；唯一失败为与本分支无关的既有 `tests/test_pack_pyinstaller.py::TestPackPyInstaller::test_pack_application_uses_macos_onedir_and_skips_windows_options`。目标回归集 18 passed。
 - **macOS / Linux：未验证**。尚未取得这两个平台的 RimWorld 1.7 样本，不承诺 1.7 适配。
-- 已知限制：全新未配置档案的环境处于锁定模式，读取类工具可能返回 `context_healthy=False`；1.7 的 `-savedatafolder` 不改变 `Player.log` 的默认写入位置；`-popupwindow` 仅验证可随参启动，窗口外观未做视觉验证。
+- **已知限制**：
+  - 辅助工具模组的实时日志流（`RimCrow_Realtime.log` 的 JSONL 事件桥）未在 1.7 实机验证：辅助工具模组不随主仓提供，且在本分支的临时 profile 中未启用；`wait_event` / `read_logs` 仅通过自动化测试与隔离副本的 `Player.log` 读取验证。
+  - 全新未配置档案的环境处于锁定模式，读取类工具可能返回 `context_healthy=False`（该语义按设计保留，不是缺陷）；1.7 的 `-savedatafolder` 不改变 `Player.log` 的默认写入位置；`-popupwindow` 仅验证可随参启动，窗口外观未做视觉验证。
+  - 本分支只通过源码方式验证，未重新生成、签名或验证冻结的发布包。
 
 ---
 
