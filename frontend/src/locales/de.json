@@ -3858,7 +3858,7 @@
       "multiplayer_unknown": "__{title}__: Für den Mehrspielermodus gibt es noch keine eindeutige Kompatibilitätsstufe",
       "pin_bottom_wrong_order": "^^Sortierwarnung^^: {source} erfordert eine untere Platzierung, aber der reguläre Mod [[{mod}]] blockiert es vor den nachfolgenden Abhängigkeiten",
       "pin_top_wrong_order": "^^Sortierwarnung^^: {source} erfordert eine Top-Platzierung, erscheint aber nach dem regulären Mod [[{mod}]], der keine führende Abhängigkeit ist",
-      "version_mismatch": "^^{title}^^: unterstützt die aktuelle Spielversion nicht ··[[{version}]]·· \n __(Unterstützt: ··{supported}··)__"
+      "version_mismatch": "^^{title}^^: unterstützt nur ··[[{supported}]]·· und ist möglicherweise nicht mit der aktuellen Version (··[[{version}]]··) kompatibel"
     },
     "prefix": {
       "sort_error": "!!Sortierfehler!!"
@@ -6969,6 +6969,7 @@
     },
     "version": {
       "supported": "Unterstützt aktuelle Version",
+      "supported_inherited": "Erbt eine niedrigere Version; verwendbar",
       "unknown": "Version nicht angegeben",
       "unsupported": "Unterstützt möglicherweise nicht die aktuelle Version"
     },

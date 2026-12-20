@@ -554,6 +554,7 @@
 import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUpdate } from 'vue'
 import { refDebounced, onClickOutside, useDebounceFn } from '@vueuse/core' // 引入防抖函数
 import { MOD_SIGN_COLORS, MOD_TYPE_ICON_MAP, getModSignColorLabel, getModTypeLabel, getSourceTypeLabel } from '../../shared/lib/constants'
+import { displayVersionContains, extractCurrentShortVersion, isAllVersion, normalizeVersionList, selectEffectiveVersion } from '../../shared/lib/versionCompat.js'
 import { useModStore } from './stores/modStore'
 import { useSearchStore } from './stores/searchStore'
 import { useAppStore } from '../../app/stores/appStore'
@@ -791,7 +792,7 @@ const relationPreview = (relation) => {
 }
 
 const getCurrentGameShortVersion = () => (
-  String(profileStore.activeContext?.game_version || '').match(/^\d+\.\d+/)?.[0] || ''
+  extractCurrentShortVersion(profileStore.activeContext?.game_version || '')
 )
 
 const normalizeRelationVersions = (relation) => (
@@ -802,27 +803,36 @@ const normalizeRelationVersions = (relation) => (
 
 const relationVersionInactive = (relation) => {
   const versions = normalizeRelationVersions(relation)
-  if (versions.length === 0 || versions.includes('all')) return false
-  const currentVersion = getCurrentGameShortVersion()
-  if (!currentVersion) return false
-  return !versions.includes(currentVersion)
+  if (versions.length === 0 || versions.some(isAllVersion)) return false
+  const rawCurrentVersion = String(profileStore.activeContext?.game_version || '').trim()
+  // 保持旧行为：当前版本为空或无法识别时不把关系标成未生效。
+  if (!rawCurrentVersion || !getCurrentGameShortVersion()) return false
+  return selectEffectiveVersion(rawCurrentVersion, versions) === null
 }
 
 const relationVersionTooltip = (relation) => {
   const versions = normalizeRelationVersions(relation)
-  if (versions.length === 0 || versions.includes('all')) return t('tooltip.mod_details.relation.active', '该关系当前生效')
+  if (versions.length === 0 || versions.some(isAllVersion)) return t('tooltip.mod_details.relation.active', '该关系当前生效')
+  const rawCurrentVersion = String(profileStore.activeContext?.game_version || '').trim()
   const currentVersion = getCurrentGameShortVersion()
   const versionText = versions.join(', ')
   if (!currentVersion) return t('tooltip.mod_details.relation.only_versions', '仅在 {versions} 生效', { versions: versionText })
+  if (selectEffectiveVersion(rawCurrentVersion, versions) !== null) {
+    return t('tooltip.mod_details.relation.active', '该关系当前生效')
+  }
   return t('tooltip.mod_details.relation.inactive_current', '当前版本 {currentVersion} 不生效\n仅在 {versions} 生效', { currentVersion, versions: versionText })
 }
 
-// 检查版本是否兼容
-const versionIsCompatible = (version) => {
-  // 截取版本号（只保留主版本号，如 1.2.3 截取为 1.2）
-  const game_version = profileStore.activeContext.game_version.match(/^\d+\.\d+/)?.[0] || ''
-  // 转为浮点数比较版本号，返回 true 表示兼容，false 表示不兼容
-  return parseFloat(version) >= parseFloat(game_version)
+// 检查版本是否兼容：与后端同口径；合并后的版本区间按端点判断，避免只认首尾字符串。
+const versionIsCompatible = (displayVersion) => {
+  const rawCurrentVersion = String(profileStore.activeContext?.game_version || '').trim()
+  // 保持旧行为：当前游戏版本为空时不把任何支持标签标成可用。
+  if (!rawCurrentVersion) return false
+  const declaredVersions = normalizeVersionList(selectedMod.value?.supported_versions || [])
+  const effectiveVersion = selectEffectiveVersion(rawCurrentVersion, declaredVersions)
+  if (effectiveVersion === null) return false
+  if (effectiveVersion === 'all' || declaredVersions.some(isAllVersion)) return true
+  return displayVersionContains(displayVersion, effectiveVersion)
 }
 const userGroups = computed(() => sortByDisplayName(
   groupStore.takeGroupsByModId(selectedMod.value?.package_id),

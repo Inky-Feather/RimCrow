@@ -4011,6 +4011,80 @@ class TestApiSaveSettings(unittest.TestCase):
         self.assertEqual(res["data"]["user_themes"], [{"id": "custom"}])
         mock_error.assert_not_called()
 
+    def test_get_initial_data_context_healthy_matches_healthy_context_and_startup_base(self):
+        api = API.__new__(API)
+        api._runtime_mode = "desktop"
+        api.file_mgr = SimpleNamespace(get_port=Mock(return_value=0), get_remote_cache_stats=Mock(return_value={}))
+        api.is_first_db_init = False
+        api.active_context = SimpleNamespace(
+            is_healthy=True,
+            game_dlc_path="",
+            game_version="1.7.5041 rev1065",
+            inactive_mods_order=[],
+            temp_mods_order=[],
+        )
+        api._upgrade_context = {}
+        api.game_monitor = SimpleNamespace(get_runtime_session_data=Mock(return_value={}))
+        api.load_order_mgr = SimpleNamespace(read_active_mods=Mock(return_value={"active_mods": [], "modify_time": 0}))
+        api.workshop_db_mgr = SimpleNamespace(get_replacements=Mock(return_value=[]))
+        api.sorter = None
+        api.multiplayer_compat_mgr = SimpleNamespace(enrich_mods=Mock(return_value={}))
+
+        with patch("backend.api.ThemeStore", return_value=SimpleNamespace(list_user_themes=Mock(return_value=[]))), \
+             patch("backend.api.ModDAO.get_profile_mods", return_value=[]), \
+             patch("backend.api.ModDAO.get_profile_disabled_mods", return_value=[]), \
+             patch("backend.api.GroupDAO.get_groups_structured_by_mod_ids", return_value=[]), \
+             patch("backend.api.DLCParser", return_value=SimpleNamespace(translate_record=Mock())), \
+             patch("backend.api.ModInterlock") as mock_interlock, \
+             patch("backend.api.resolve_language_pack_ownership_for_mods", return_value={}):
+            mock_interlock.select.return_value.dicts.return_value = []
+            res = API.get_initial_data(api)
+            startup_payload = API._get_startup_base_payload(api)
+
+        self.assertEqual(res["status"], "success")
+        data = res["data"]
+        self.assertIs(data["context_healthy"], True)
+        self.assertIs(data["active_context"].is_healthy, True)
+        self.assertIs(startup_payload["context_healthy"], True)
+        self.assertEqual(data["context_healthy"], data["active_context"].is_healthy)
+        self.assertEqual(data["context_healthy"], startup_payload["context_healthy"])
+
+    def test_get_initial_data_context_healthy_is_false_without_active_context(self):
+        api = API.__new__(API)
+        api._runtime_mode = "desktop"
+        api.file_mgr = SimpleNamespace(get_port=Mock(return_value=0), get_remote_cache_stats=Mock(return_value={}))
+        api.is_first_db_init = False
+        api.active_context = None
+        api._upgrade_context = {}
+        api.game_monitor = SimpleNamespace(get_runtime_session_data=Mock(return_value={}))
+
+        with patch("backend.api.ThemeStore", return_value=SimpleNamespace(list_user_themes=Mock(return_value=[]))):
+            res = API.get_initial_data(api)
+            startup_payload = API._get_startup_base_payload(api)
+
+        self.assertEqual(res["status"], "success")
+        self.assertIsNone(res["data"]["active_context"])
+        self.assertIs(res["data"]["context_healthy"], False)
+        self.assertIs(startup_payload["context_healthy"], False)
+
+    def test_get_initial_data_context_healthy_is_false_for_unhealthy_context(self):
+        api = API.__new__(API)
+        api._runtime_mode = "desktop"
+        api.file_mgr = SimpleNamespace(get_port=Mock(return_value=0), get_remote_cache_stats=Mock(return_value={}))
+        api.is_first_db_init = False
+        api.active_context = SimpleNamespace(is_healthy=False)
+        api._upgrade_context = {}
+        api.game_monitor = SimpleNamespace(get_runtime_session_data=Mock(return_value={}))
+
+        with patch("backend.api.ThemeStore", return_value=SimpleNamespace(list_user_themes=Mock(return_value=[]))):
+            res = API.get_initial_data(api)
+            startup_payload = API._get_startup_base_payload(api)
+
+        self.assertEqual(res["status"], "success")
+        self.assertIs(res["data"]["active_context"].is_healthy, False)
+        self.assertIs(res["data"]["context_healthy"], False)
+        self.assertIs(startup_payload["context_healthy"], False)
+
     def test_startup_base_payload_initializes_missing_theme_store_without_error_log(self):
         api = API.__new__(API)
         api._runtime_mode = "desktop"

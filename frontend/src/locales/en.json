@@ -3858,7 +3858,7 @@
       "multiplayer_unknown": "__{title}__: Multiplayer has no clear compatibility level yet",
       "pin_bottom_wrong_order": "^^Sort Warning^^: {source} requires bottom placement, but regular mod [[{mod}]] blocks it before the trailing dependencies",
       "pin_top_wrong_order": "^^Sort Warning^^: {source} requires top placement, but it appears after regular mod [[{mod}]], which is not a leading dependency",
-      "version_mismatch": "^^{title}^^: does not support the current game version ··[[{version}]]·· \n __(Supported: ··{supported}··)__"
+      "version_mismatch": "^^{title}^^: only declares support for ··[[{supported}]]·· and may be incompatible with the current version (··[[{version}]]··)"
     },
     "prefix": {
       "sort_error": "!!Sort Error!!"
@@ -6969,6 +6969,7 @@
     },
     "version": {
       "supported": "Supports current version",
+      "supported_inherited": "Inherits a lower version; usable",
       "unknown": "Version not specified",
       "unsupported": "May not support current version"
     },

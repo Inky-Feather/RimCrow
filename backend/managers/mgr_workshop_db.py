@@ -16,6 +16,7 @@ from backend.database.models_ext import (
 from backend.settings import settings
 from backend.utils.constants import RIMWORLD_STEAM_APP_ID_STR
 from backend.utils.logger import logger
+from backend.utils.versioning import is_version_requirement_compatible
 from backend.utils.tools import current_ms
 from backend.utils.json_io import read_json_dataset
 
@@ -265,7 +266,7 @@ class WorkshopDBManager:
     def check_replacement(self, package_id: str, game_version: str):
         """替代方案极速检测。"""
         rule = ModReplacement.get_or_none(ModReplacement.old_package_id == package_id.lower())
-        if rule and game_version in rule.new_versions:
+        if rule and is_version_requirement_compatible(game_version, rule.new_versions or [], unknown_current_compatible=False):
             return {
                 "type": "instead",
                 "new_id": rule.new_workshop_id,

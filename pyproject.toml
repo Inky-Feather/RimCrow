@@ -14,6 +14,7 @@ dependencies = [
     "keyring>=25.7.0",
     "litellm>=1.81.14",
     "lxml>=6.0.2",
+    "mcp>=2.1.1",
     "nuitka>=2.8.10",
     "openai>=2.15.0",
     "packaging>=25.0",
