@@ -27,6 +27,14 @@ RimCrow（原名 RimModManager）是一个面向 **RimWorld** 的桌面模组管
 | macOS | 基础路径支持 | 主程序启动、RimWorld / Steam / 用户数据 / Player.log 定位和基础 Steam 启动路径可用；SteamworksPy 编译产物和打包质量暂不承诺。 |
 | Linux | 逐步补充 | 已扩展部分 Steam 路径识别，但桌面运行、Steamworks 和打包分发暂不保证。 |
 
+### RimWorld 1.7（Waylith）适配状态
+
+- **Windows：已验证（1.7.5041）**。支持定位并解析 Waylith 引擎新格式的 `Player.log`（含元信息头、时间戳、级别、堆栈与错误分类）；规则判定、导入校验与工坊筛选统一采用「精确匹配优先，最近较低版本继承」口径，避免仅声明支持 1.6 的模组在 1.7 下被误判为不兼容。验证范围为后端启动链路与自动化测试，未覆盖桌面 GUI 的完整点击链路与视觉验收。
+- **macOS / Linux：未验证**。尚未取得这两个平台的 RimWorld 1.7 样本，1.7 相关路径与日志适配未在这两个平台验证，不承诺支持。
+- **已知限制**：
+  - `-savedatafolder`：1.7.5041 实测对 `Config`、`HardwareProfile`、`ShaderCache`、`Saves` 生效（不污染默认存档目录），但 Waylith 的 `Player.log` 仍写入默认的 `AppData/LocalLow/Ludeon Studios/RimWorld by Ludeon Studios/Logs/Player.log`，不会跟随自定义档案目录；日志采集仍应读取默认日志位置。
+  - `-popupwindow`：实测 1.7.5041 携带该参数可正常启动并写出日志，但未对窗口边框/全屏效果做视觉验证；不宣称 1.7 原生支持无边框，界面文案与默认参数保持原样。
+
 ## 主要功能
 
 - 模组扫描、启用 / 停用列表、分组、标签、颜色、备注和批量编辑；详细说明见 [模组列表与加载顺序说明](./doc/04-模组列表与加载顺序说明.md)。
