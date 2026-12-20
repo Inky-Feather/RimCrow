@@ -4,7 +4,16 @@ RimCrow 内置一个 **MCP Server**(Model Context Protocol,stdio 传输),让 ZCo
 
 - 代码：`backend/mcp_server.py`
 - 依赖：`mcp>=2.1.1`(已加入 pyproject.toml)
-- 方案与验收：见 [plan/计划总览.md](../plan/计划总览.md)、[plan/验收标准.md](../plan/验收标准.md)
+- 适用版本：与主仓 1.7 适配同步，见下方「1.7 适配与验证范围」
+
+---
+
+## 1.7 适配与验证范围
+
+- 本分支已合并主仓 1.7 适配：Waylith 引擎 `Player.log` 解析、版本继承兼容口径（规则判定/导入校验/工坊筛选）、版本号 `0.24.20`，并保留 MCP Server 22 个工具与事件桥。
+- **已验证平台：Windows**（RimWorld 1.7.5041）。验证范围：`tests/test_mcp_server.py` 15 项通过；`scripts/smoke_mcp.py __list__` 返回 22 个工具、`list_profiles` 返回 `success`；后端 `Player.log` 解析与版本继承口径有自动化测试。未覆盖桌面 GUI 完整点击链路与视觉验收。
+- **macOS / Linux：未验证**。尚未取得这两个平台的 RimWorld 1.7 样本，不承诺 1.7 适配。
+- 已知限制：全新未配置档案的环境处于锁定模式，读取类工具可能返回 `context_healthy=False`；1.7 的 `-savedatafolder` 不改变 `Player.log` 的默认写入位置；`-popupwindow` 仅验证可随参启动，窗口外观未做视觉验证。
 
 ---
 
@@ -29,16 +38,16 @@ MCP Server 以独立进程运行,内部以 `runtime_mode="browser"` 无窗口实
 | 配置项 | 值 |
 |--------|-----|
 | 类型 | stdio |
-| command | `C:\工作区\rimcrow\.venv\Scripts\python.exe`(或 `uv run python`) |
+| command | `<项目根>\.venv\Scripts\python.exe`（或 `uv run python`） |
 | args | `-m backend.mcp_server` |
-| cwd | `C:\工作区\rimcrow`(必须为项目根,数据目录依赖它) |
+| cwd | `<项目根>`（必须为项目根,数据目录依赖它；替换为本机实际绝对路径） |
 
 命令行手动启动(调试):
 
 ```bash
-cd C:\工作区\rimcrow
-.venv\Scripts\python.exe -m backend.mcp_server            # 进入服务
-.venv\Scripts\python.exe -m backend.mcp_server --dry-run  # 只打印工具清单后退出
+cd <项目根>
+uv run python -m backend.mcp_server            # 进入服务
+uv run python -m backend.mcp_server --dry-run  # 只打印工具清单后退出
 ```
 
 > 注意:启动时 backend 会创建 `data/` 目录、`file_mgr` 会占用一个随机本地端口,均为预期行为。
@@ -102,8 +111,12 @@ cd C:\工作区\rimcrow
 ## 开发与测试
 
 ```bash
-uv run python -m pytest tests/test_mcp_server.py -v   # 单元测试
+uv run --frozen python -m pytest tests/test_mcp_server.py -q   # 单元测试（15 项）
+uv run --frozen python scripts/smoke_mcp.py __list__            # 冒烟：只列出 22 个工具
+uv run --frozen python scripts/smoke_mcp.py list_profiles       # 冒烟：调用只读工具
 ```
+
+> 冒烟脚本会实例化无窗口后端，在仓库根目录生成 `data/` 等运行目录（已在 `.gitignore` 中），并占用一个随机本地端口；退出后进程释放端口。
 
 新增工具步骤：
 1. 在 `backend/mcp_server.py` 的 `TOOL_SPECS` 增加一条(方法名须在 `get_available_methods` 白名单内);
