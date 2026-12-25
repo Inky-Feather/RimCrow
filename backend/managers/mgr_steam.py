@@ -2488,8 +2488,12 @@ class SteamManager:
             error = "未找到 Steam 可执行文件"
             logger.warning("Steam 客户端启动不可用: app_id=%s, error=%s", app_id, error)
             return {"ok": False, "method": "steam_client", "error": error}
-        # 构建命令: Steam.exe -applaunch <AppID> [Arguments]
-        cmd = [steam_exe, "-applaunch", str(app_id)]
+        if ".var/app/com.valvesoftware.Steam" in steam_exe:
+            # 构建flatpak版本steam的命令: Steam.exe -applaunch <AppID> [Arguments]
+            cmd = ["flatpak", "run", "com.valvesoftware.Steam", "-applaunch", str(app_id)]
+        else:
+            # 构建命令: Steam.exe -applaunch <AppID> [Arguments]
+            cmd = [steam_exe, "-applaunch", str(app_id)]
         # 如果管理器本身也有需要注入的参数（例如隔离配置文件的参数）
         # 注意：这里传递的参数会追加在 Steam 内部设置的参数后面
         if extra_args:
