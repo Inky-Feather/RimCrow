@@ -2998,6 +2998,114 @@ class SteamManager:
         except:
             pass
         return None
+
+    def _get_game_manifest_path(self) -> str | None:
+        """获取 RimWorld Steam 游戏本体清单 appmanifest_294100.acf 路径。"""
+        manifest_name = f"appmanifest_{RIMWORLD_STEAM_APP_ID_STR}.acf"
+        candidates: list[str] = []
+        ws_path = settings.config.workshop_mods_path
+        if ws_path:
+            # .../steamapps/workshop/content/294100 -> .../steamapps/appmanifest_294100.acf
+            try:
+                steamapps_dir = os.path.dirname(os.path.dirname(os.path.dirname(ws_path)))
+                candidates.append(os.path.join(steamapps_dir, manifest_name))
+            except Exception:
+                pass
+        steam_root = settings.config.steam_path
+        if steam_root:
+            candidates.append(os.path.join(steam_root, "steamapps", manifest_name))
+        for candidate in candidates:
+            if candidate and os.path.exists(candidate):
+                return candidate
+        return None
+
+    @staticmethod
+    def _is_file_readonly(file_path: str | None) -> bool:
+        if not file_path or not os.path.exists(file_path):
+            return False
+        if sys.platform == "win32":
+            FILE_ATTRIBUTE_READONLY = 0x1
+            INVALID_FILE_ATTRIBUTES = 0xFFFFFFFF
+            attrs = ctypes.windll.kernel32.GetFileAttributesW(str(file_path))
+            if attrs == INVALID_FILE_ATTRIBUTES:
+                return False
+            return bool(attrs & FILE_ATTRIBUTE_READONLY)
+        return not os.access(file_path, os.W_OK)
+
+    @staticmethod
+    def _set_file_readonly(file_path: str | None, readonly: bool) -> bool:
+        """设置或取消文件只读属性，用于阻止 Steam 自动覆写工坊/游戏清单。"""
+        if not file_path or not os.path.exists(file_path):
+            return False
+        if sys.platform == "win32":
+            FILE_ATTRIBUTE_READONLY = 0x1
+            INVALID_FILE_ATTRIBUTES = 0xFFFFFFFF
+            attrs = ctypes.windll.kernel32.GetFileAttributesW(str(file_path))
+            if attrs == INVALID_FILE_ATTRIBUTES:
+                raise OSError(f"无法读取文件属性: {file_path}")
+            new_attrs = (attrs | FILE_ATTRIBUTE_READONLY) if readonly else (attrs & ~FILE_ATTRIBUTE_READONLY)
+            if new_attrs == 0:
+                new_attrs = 0x80  # FILE_ATTRIBUTE_NORMAL
+            ok = ctypes.windll.kernel32.SetFileAttributesW(str(file_path), new_attrs)
+            if not ok:
+                raise OSError(f"设置文件只读属性失败: {file_path}")
+            return True
+        import stat
+        mode = os.stat(file_path).st_mode
+        if readonly:
+            os.chmod(file_path, mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+        else:
+            os.chmod(file_path, mode | stat.S_IWUSR)
+        return True
+
+    def get_mod_update_pause_status(self) -> dict[str, Any]:
+        """获取当前暂停 Mod 更新状态与 Steam 清单只读锁定情况。"""
+        workshop_acf = self._get_acf_path()
+        game_manifest = self._get_game_manifest_path()
+        workshop_ro = self._is_file_readonly(workshop_acf)
+        game_ro = self._is_file_readonly(game_manifest)
+        config_paused = bool(getattr(settings.config, "pause_mod_updates", False))
+        lock_game = bool(getattr(settings.config, "pause_game_updates_with_mods", False))
+        return {
+            "paused": config_paused or workshop_ro,
+            "config_paused": config_paused,
+            "lock_game_manifest": lock_game,
+            "workshop_acf_path": workshop_acf,
+            "workshop_acf_exists": bool(workshop_acf and os.path.exists(workshop_acf)),
+            "workshop_acf_readonly": workshop_ro,
+            "game_manifest_path": game_manifest,
+            "game_manifest_exists": bool(game_manifest and os.path.exists(game_manifest)),
+            "game_manifest_readonly": game_ro,
+        }
+
+    def sync_mod_update_pause_locks(self) -> dict[str, Any]:
+        """按当前配置同步 Steam 工坊与游戏本体清单的只读锁定状态。"""
+        paused = bool(getattr(settings.config, "pause_mod_updates", False))
+        lock_game = bool(getattr(settings.config, "pause_game_updates_with_mods", False))
+        workshop_acf = self._get_acf_path()
+        game_manifest = self._get_game_manifest_path()
+        if workshop_acf:
+            self._set_file_readonly(workshop_acf, paused)
+        if game_manifest:
+            self._set_file_readonly(game_manifest, paused and lock_game)
+        return self.get_mod_update_pause_status()
+
+    def set_mod_updates_paused(self, paused: bool, *, lock_game_manifest: bool | None = None) -> dict[str, Any]:
+        """切换暂停/恢复 Mod 更新，并同步 Steam 清单只读属性与配置持久化。"""
+        paused_bool = bool(paused)
+        updates: dict[str, Any] = {"pause_mod_updates": paused_bool}
+        if lock_game_manifest is not None:
+            updates["pause_game_updates_with_mods"] = bool(lock_game_manifest)
+        settings.update_from_dict(updates)
+        status = self.sync_mod_update_pause_locks()
+        logger.info(
+            "Mod 更新暂停状态已切换: paused=%s, lock_game=%s, workshop_acf_readonly=%s, game_manifest_readonly=%s",
+            status["paused"],
+            status["lock_game_manifest"],
+            status["workshop_acf_readonly"],
+            status["game_manifest_readonly"],
+        )
+        return status
     
     def _get_steamcmd_acf_path(self) -> Path:
         """返回 SteamCMD 专用的 RimWorld Workshop ACF 路径。"""

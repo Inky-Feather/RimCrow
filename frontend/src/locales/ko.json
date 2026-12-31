@@ -1110,6 +1110,15 @@
       "transfer_preparing": "{action} 준비 중...",
       "transfer_running": "{action}: {name}",
       "transfer_source_missing": "지정된 소스 파일을 찾을 수 없습니다"
+    },
+    "mod_update_pause": {
+      "paused": "[UNTRANSLATED] 已暂停 Mod 更新：Steam 创意工坊清单已锁定只读，且已暂停 RimCrow Mod 更新检查与下载",
+      "resumed": "[UNTRANSLATED] 已恢复 Mod 更新：Steam 清单已解除只读限制，可正常更新 Mod"
+    },
+    "mod_vault": {
+      "deleted": "[UNTRANSLATED] 已从保险箱移除 {count} 个备份",
+      "restored": "[UNTRANSLATED] 已复活/还原 {count} 个 Mod 到本地目录：{target}",
+      "snapshot_started": "[UNTRANSLATED] 已开始后台增量留档，共 {count} 个工坊 Mod"
     }
   },
   "brand": {
@@ -1372,6 +1381,9 @@
       "workshop_id_lookup": "Workshop ID 조회",
       "workshop_relation": "{label} 가져오기",
       "workshop_search": "Workshop 검색"
+    },
+    "mod_vault": {
+      "refresh_after_restore": "[UNTRANSLATED] 复活模组后刷新列表"
     }
   },
   "command": {
@@ -3009,6 +3021,43 @@
         "title": "이체 확인",
         "workshop_warning": "참고: Steam는 ​​Workshop 폴더로 전송한 후 항목을 다시 수정할 수 있습니다."
       }
+    },
+    "mod_vault": {
+      "action_revive": "[UNTRANSLATED] 复活到本地",
+      "action_rollback": "[UNTRANSLATED] 还原到本地",
+      "delete_tip": "[UNTRANSLATED] 从保险箱删除此留档以释放空间",
+      "description": "[UNTRANSLATED] 独立保存工坊模组的增量快照（不污染模组列表）。工坊模组突然下架或更新引发红字时，可一键复活或回滚到本地安全目录，防止坏档。",
+      "empty": "[UNTRANSLATED] 防下架保险箱还是空的。点击右上角「留档已启用」或顶部「暂停更新」即可为当前模组建立安全快照。",
+      "empty_filtered": "[UNTRANSLATED] 当前筛选条件下没有匹配的保险箱记录",
+      "filter_all": "[UNTRANSLATED] 全部",
+      "filter_delisted": "[UNTRANSLATED] 已下架",
+      "filter_modified": "[UNTRANSLATED] 已变动",
+      "filter_protected": "[UNTRANSLATED] 保护中",
+      "loading": "[UNTRANSLATED] 正在核对保险箱快照状态...",
+      "open_dir": "[UNTRANSLATED] 目录",
+      "open_dir_tip": "[UNTRANSLATED] 打开保险箱存储目录",
+      "refresh_tip": "[UNTRANSLATED] 重新核对工坊模组与保险箱备份状态",
+      "restore_all_delisted": "[UNTRANSLATED] 一键复活全部下架 ({count})",
+      "restore_all_delisted_tip": "[UNTRANSLATED] 将所有已下架/丢失的工坊模组一键复活到本地安全目录",
+      "restore_delisted_tip": "[UNTRANSLATED] 工坊目录已丢失，点击将其复活到本地安全目录防止坏档",
+      "restore_rollback_tip": "[UNTRANSLATED] 将保险箱中的留档版本还原到本地目录，覆盖或接管新版",
+      "search_placeholder": "[UNTRANSLATED] 搜索模组名 / 包名 / 工坊ID...",
+      "snapshot_active": "[UNTRANSLATED] 留档已启用",
+      "snapshot_active_tip": "[UNTRANSLATED] 对当前环境已启用的工坊模组执行增量留档，未变动的模组自动跳过",
+      "snapshot_all": "[UNTRANSLATED] 留档全部工坊",
+      "snapshot_all_tip": "[UNTRANSLATED] 对全部已安装的 Steam 工坊模组执行增量留档",
+      "snapshot_at": "[UNTRANSLATED] 留档于 {time}",
+      "status_delisted": "[UNTRANSLATED] 工坊已下架 · 可复活",
+      "status_modified": "[UNTRANSLATED] 工坊已变动 · 可回滚",
+      "status_protected": "[UNTRANSLATED] 已留档保护",
+      "status_restored": "[UNTRANSLATED] 已在本地复活",
+      "summary_delisted": "[UNTRANSLATED] 已下架可复活 {count} 个",
+      "summary_modified": "[UNTRANSLATED] 工坊已变动可回滚 {count} 个",
+      "summary_size": "[UNTRANSLATED] 占用 {size}",
+      "summary_target": "[UNTRANSLATED] 复活目录: {dir}",
+      "summary_total": "[UNTRANSLATED] 已留档 {count} 个",
+      "tag_active": "[UNTRANSLATED] 当前启用",
+      "title": "[UNTRANSLATED] 防下架本地保险箱"
     }
   },
   "errors": {
@@ -3282,6 +3331,21 @@
     "workspace": {
       "localize_failed": "로컬 공존 작업을 시작하지 못했습니다. 대상 라이브러리 경로, 파일 권한 및 디스크 공간을 확인하십시오.",
       "transfer_target_missing": "대상 폴더가 구성되지 않았거나 존재하지 않습니다. 설정에서 로컬 mod 폴더 또는 관리자 mod 폴더를 사용할 수 있는지 확인하세요."
+    },
+    "mod_update_pause": {
+      "download_blocked": "[UNTRANSLATED] 当前已开启「暂停更新」保护。为避免破坏本地补丁，已阻止下载/更新 Mod；如需更新请先点击顶部「已暂停更新」恢复。",
+      "repair_blocked": "[UNTRANSLATED] 当前已开启「暂停更新」保护，已阻止补救覆写工坊 Mod；如需执行请先点击顶部「已暂停更新」恢复。",
+      "status_failed": "[UNTRANSLATED] 读取暂停更新状态失败，请检查 Steam 路径配置。",
+      "toggle_failed": "[UNTRANSLATED] 切换暂停更新失败，请检查 Steam 清单文件权限或稍后重试。"
+    },
+    "mod_vault": {
+      "already_running": "[UNTRANSLATED] 防下架留档任务正在后台执行中，请稍候完成。",
+      "delete_failed": "[UNTRANSLATED] 删除保险箱备份失败，请检查文件是否被占用。",
+      "empty_selection": "[UNTRANSLATED] 请至少选择一个保险箱备份进行恢复。",
+      "no_target_mods": "[UNTRANSLATED] 当前范围内没有找到可留档的 Steam 工坊 Mod。",
+      "overview_failed": "[UNTRANSLATED] 读取防下架保险箱失败，请检查备份目录权限。",
+      "restore_failed": "[UNTRANSLATED] 从防下架保险箱恢复 Mod 失败，请检查目标目录权限。",
+      "snapshot_failed": "[UNTRANSLATED] 启动防下架留档失败，请检查磁盘空间和目录权限。"
     }
   },
   "game_log": {
@@ -4128,7 +4192,13 @@
         "startup_inventory_check": "시작 인벤토리 확인",
         "sync_after_inventory_cleanup": "인벤토리 기록 정리 후 모드 데이터 동기화",
         "sync_mod_core_data": "핵심 Mod 데이터 동기화",
-        "sync_mod_data": "모드 데이터 동기화"
+        "sync_mod_data": "모드 데이터 동기화",
+        "get_mod_update_pause_status": "[UNTRANSLATED] 获取暂停更新状态",
+        "toggle_mod_update_pause": "[UNTRANSLATED] 切换暂停 Mod 更新",
+        "create_mod_vault_snapshot": "[UNTRANSLATED] 启动防下架留档",
+        "delete_mod_vault": "[UNTRANSLATED] 删除保险箱备份",
+        "get_mod_vault_overview": "[UNTRANSLATED] 读取防下架保险箱",
+        "restore_mod_vault": "[UNTRANSLATED] 从保险箱复活模组"
       },
       "ai_task": {
         "failed": "AI 작업 실행에 실패했습니다. 모델 설정, 네트워크 연결과 API Key를 확인하세요."
@@ -4942,6 +5012,15 @@
       "workshop_retranslated": "설명이 다시 번역되었습니다.",
       "workshop_translated": "설명이 번역되었습니다.",
       "workshop_translation_cleared": "번역이 삭제되었습니다."
+    },
+    "mod_update_pause": {
+      "toggle_failed": "[UNTRANSLATED] 切换暂停 Mod 更新失败，请检查 Steam 清单文件权限。"
+    },
+    "mod_vault": {
+      "delete_failed": "[UNTRANSLATED] 删除保险箱备份失败",
+      "overview_failed": "[UNTRANSLATED] 读取防下架保险箱失败",
+      "restore_failed": "[UNTRANSLATED] 从保险箱恢复模组失败",
+      "snapshot_failed": "[UNTRANSLATED] 启动防下架留档失败"
     }
   },
   "tooltip": {
@@ -5095,7 +5174,13 @@
       "rules": "규칙",
       "settings": "설정",
       "texture_opt": "텍스처 최적화",
-      "workspace_hub": "재고 관리 허브"
+      "workspace_hub": "재고 관리 허브",
+      "mod_update_paused": "[UNTRANSLATED] 已暂停 Mod 更新{suffix}。点击恢复正常更新。",
+      "mod_update_paused_game_locked": "[UNTRANSLATED] 游戏本体清单已只读锁定",
+      "mod_update_paused_workshop_locked": "[UNTRANSLATED] Steam 工坊清单已只读锁定",
+      "pause_mod_updates": "[UNTRANSLATED] 一键暂停 Mod 更新：将 Steam 工坊清单设为只读并暂停 RimCrow 更新检查，防止 Mod 更新破坏本地补丁引发红字。",
+      "mod_vault": "[UNTRANSLATED] 防下架本地保险箱（已留档 {count} 个模组）：管理增量快照、一键复活下架模组或回滚问题版本。",
+      "mod_vault_delisted": "[UNTRANSLATED] 防下架保险箱：发现 {count} 个工坊模组已下架/丢失，点击可一键复活到本地防止坏档！"
     },
     "i18n": {
       "translation_mode": {
@@ -5617,7 +5702,9 @@
         "import_share_code": "공유 코드 가져오기",
         "importing": "가져오기"
       },
-      "workspace_hub": "재고 허브"
+      "workspace_hub": "재고 허브",
+      "mod_update_paused": "[UNTRANSLATED] 已暂停更新",
+      "pause_mod_updates": "[UNTRANSLATED] 暂停更新"
     },
     "hover": {
       "preview": {
@@ -6338,7 +6425,17 @@
         "wide_language_pack_detection_desc": "켜면 번역 파일과 패치가 있고 어셈블리, 텍스처, 오디오 또는 일반 정의가 없는 Mod도 언어팩으로 보고 소유 여부를 판단합니다.",
         "workshop_description_translation": "Workshop 설명 번역",
         "workshop_description_translation_desc": "Workshop 세부 설명에 대한 언어, 공급자 및 자동 번역 전략을 설정합니다.",
-        "workshop_description_translation_only_desc": "Workshop 세부 정보 페이지의 제목 및 설명 번역에만 영향을 미칩니다."
+        "workshop_description_translation_only_desc": "Workshop 세부 정보 페이지의 제목 및 설명 번역에만 영향을 미칩니다.",
+        "pause_game_updates_with_mods": "[UNTRANSLATED] 暂停更新时同步锁定游戏本体",
+        "pause_game_updates_with_mods_desc": "[UNTRANSLATED] 开启后，当「暂停 Mod 更新」激活时，一并将游戏本体清单 appmanifest_294100.acf 设为只读，防止 RimWorld 自动升级。",
+        "pause_mod_updates": "[UNTRANSLATED] 暂停 Mod 更新（防红字保护）",
+        "pause_mod_updates_desc": "[UNTRANSLATED] 开启后将 Steam 工坊清单 appworkshop_294100.acf 设为只读并拦截 RimCrow 模组更新与下载，防止 Mod 更新导致本地补丁失效。",
+        "auto_snapshot_on_pause_updates": "[UNTRANSLATED] 暂停更新时自动留档已启用 Mod",
+        "auto_snapshot_on_pause_updates_desc": "[UNTRANSLATED] 开启后，点击顶部「暂停更新」时会自动在后台对当前启用的工坊 Mod 做一次增量快照存入防下架保险箱。",
+        "mod_vault_restore_target": "[UNTRANSLATED] 保险箱复活/回滚目标目录",
+        "mod_vault_restore_target_desc": "[UNTRANSLATED] 选择从防下架保险箱一键复活或回滚模组时的还原位置。推荐游戏本地 Mods 目录，Steam 不会删除且游戏原生可识别。",
+        "mod_vault_target_local": "[UNTRANSLATED] 游戏本地 Mods 目录（推荐）",
+        "mod_vault_target_self": "[UNTRANSLATED] 管理器自管 Mods 目录"
       },
       "general": {
         "active_section_support": "\"활성 목록\" 섹션 그룹 ​​지원",

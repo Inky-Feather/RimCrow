@@ -24,6 +24,35 @@
           class="p-2 rounded-full hover:bg-glow text-text-dim hover:text-text-main transition bg-transparent">
         {{ t('ui.header.debug_page', '测试') }}
       </button>
+      <!-- 暂停/恢复 Mod 更新 -->
+      <button
+        @click="appStore.toggleModUpdatesPaused()"
+        :disabled="appStore.modUpdatePauseState.isToggling"
+        v-tooltip="modUpdatePauseTooltip"
+        :class="appStore.modUpdatePauseState.paused
+          ? 'bg-accent-warn/20 hover:bg-accent-warn/30 border-accent-warn/50 text-accent-warn shadow-[0_0_10px_rgba(var(--rgb-accent-warn),0.25)]'
+          : 'bg-bg-overlay/10 hover:bg-glow border-border-base/15 text-text-dim hover:text-text-main'"
+        class="px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50"
+      >
+        <LoaderCircle v-if="appStore.modUpdatePauseState.isToggling" class="size-4 animate-spin" />
+        <Lock v-else-if="appStore.modUpdatePauseState.paused" class="size-4" />
+        <PauseCircle v-else class="size-4" />
+        <span>{{ appStore.modUpdatePauseState.paused ? t('ui.header.mod_update_paused', '已暂停更新') : t('ui.header.pause_mod_updates', '暂停更新') }}</span>
+      </button>
+      <!-- 防下架本地保险箱 -->
+      <button
+        @click="appStore.openModVaultModal()"
+        v-tooltip="modVaultTooltip"
+        class="p-2 rounded-full relative hover:bg-glow text-text-dim hover:text-text-main transition bg-transparent cursor-pointer"
+      >
+        <ShieldCheck class="size-6" :class="appStore.modVaultState.summary.delisted_count > 0 ? 'text-accent-danger' : ''" />
+        <span
+          v-show="appStore.modVaultState.summary.delisted_count > 0"
+          class="absolute -top-0.5 -right-0.5 min-w-4 px-1 py-0.5 leading-none text-[10px] text-white font-bold rounded-full bg-accent-danger animate-pulse text-center"
+        >
+          {{ appStore.modVaultState.summary.delisted_count }}
+        </span>
+      </button>
       <!-- 库存枢纽 -->
       <button data-tour="workspace-btn" @click="appStore.uiState.showWorkspace = true" v-tooltip="t('tooltip.header.workspace_hub', '库存管理中枢')"
           class="px-4 py-1.5 rounded-xl bg-accent-special/10 hover:bg-accent-special/20 border border-accent-special/30 text-accent-special text-sm font-bold shadow-[0_0_10px_rgba(var(--rgb-accent-special),0.2)] transition-all flex items-center gap-2">
@@ -143,7 +172,7 @@ import { computed, ref, useAttrs } from 'vue'
 import { useAppStore } from '../stores/appStore.js'
 import { useAiStore } from '../../features/ai/aiStore.js'
 import ProfileSwitcher from '../../features/profiles/ProfileSwitcher.vue';
-import { BotMessageSquare, ClipboardList, FileSearch2, FileSliders, BrushCleaning, Images, LoaderCircle } from 'lucide-vue-next';
+import { BotMessageSquare, ClipboardList, FileSearch2, FileSliders, BrushCleaning, Images, LoaderCircle, Lock, PauseCircle, ShieldCheck } from 'lucide-vue-next';
 import { IconSelfOriginal } from '../../shared/lib/constants'
 import { useProfileStore } from '../../features/profiles/profileStore.js';
 import { useOrderStore } from '../../features/load-order/orderStore.js';
@@ -156,6 +185,26 @@ const orderStore = useOrderStore()
 const profileStore = useProfileStore()
 const modResidueStore = useModResidueStore()
 const attrs = useAttrs()
+
+const modUpdatePauseTooltip = computed(() => {
+  const st = appStore.modUpdatePauseState
+  if (st.paused) {
+    const details = []
+    if (st.workshop_acf_readonly) details.push(t('tooltip.header.mod_update_paused_workshop_locked', 'Steam 工坊清单已只读锁定'))
+    if (st.game_manifest_readonly) details.push(t('tooltip.header.mod_update_paused_game_locked', '游戏本体清单已只读锁定'))
+    const suffix = details.length ? `（${details.join('，')}）` : ''
+    return t('tooltip.header.mod_update_paused', '已暂停 Mod 更新{suffix}。点击恢复正常更新。', { suffix })
+  }
+  return t('tooltip.header.pause_mod_updates', '一键暂停 Mod 更新：将 Steam 工坊清单设为只读并暂停 RimCrow 更新检查，防止 Mod 更新破坏本地补丁引发红字。')
+})
+
+const modVaultTooltip = computed(() => {
+  const s = appStore.modVaultState.summary
+  if (s.delisted_count > 0) {
+    return t('tooltip.header.mod_vault_delisted', '防下架保险箱：发现 {count} 个工坊模组已下架/丢失，点击可一键复活到本地防止坏档！', { count: s.delisted_count })
+  }
+  return t('tooltip.header.mod_vault', '防下架本地保险箱（已留档 {count} 个模组）：管理增量快照、一键复活下架模组或回滚问题版本。', { count: s.item_count || 0 })
+})
 
 const headerActionPending = ref('')
 const isHeaderBusy = computed(() => !!headerActionPending.value)

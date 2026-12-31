@@ -774,6 +774,15 @@
     "mod_settings": {
       "sync_done": "已完成配置覆盖"
     },
+    "mod_update_pause": {
+      "paused": "已暂停 Mod 更新：Steam 创意工坊清单已锁定只读，且已暂停 RimCrow Mod 更新检查与下载",
+      "resumed": "已恢复 Mod 更新：Steam 清单已解除只读限制，可正常更新 Mod"
+    },
+    "mod_vault": {
+      "deleted": "已从保险箱移除 {count} 个备份",
+      "restored": "已复活/还原 {count} 个 Mod 到本地目录：{target}",
+      "snapshot_started": "已开始后台增量留档，共 {count} 个工坊 Mod"
+    },
     "mods": {
       "about_cleanup_failed": "清理 About 文件残留失败。请检查相关文件是否可访问或已被占用。",
       "about_file_missing": "未找到 About.xml 或 About.xml.disabled，无法切换禁用状态",
@@ -1262,6 +1271,9 @@
     },
     "mod_issues": {
       "batch_ignore": "批量忽略/取消忽略问题"
+    },
+    "mod_vault": {
+      "refresh_after_restore": "复活模组后刷新列表"
     },
     "package_transfer": {
       "data_schema": "获取数据导入导出配置",
@@ -2432,6 +2444,43 @@
         "title": "撤销列表变更"
       }
     },
+    "mod_vault": {
+      "action_revive": "复活到本地",
+      "action_rollback": "还原到本地",
+      "delete_tip": "从保险箱删除此留档以释放空间",
+      "description": "独立保存工坊模组的增量快照（不污染模组列表）。工坊模组突然下架或更新引发红字时，可一键复活或回滚到本地安全目录，防止坏档。",
+      "empty": "防下架保险箱还是空的。点击右上角「留档已启用」或顶部「暂停更新」即可为当前模组建立安全快照。",
+      "empty_filtered": "当前筛选条件下没有匹配的保险箱记录",
+      "filter_all": "全部",
+      "filter_delisted": "已下架",
+      "filter_modified": "已变动",
+      "filter_protected": "保护中",
+      "loading": "正在核对保险箱快照状态...",
+      "open_dir": "目录",
+      "open_dir_tip": "打开保险箱存储目录",
+      "refresh_tip": "重新核对工坊模组与保险箱备份状态",
+      "restore_all_delisted": "一键复活全部下架 ({count})",
+      "restore_all_delisted_tip": "将所有已下架/丢失的工坊模组一键复活到本地安全目录",
+      "restore_delisted_tip": "工坊目录已丢失，点击将其复活到本地安全目录防止坏档",
+      "restore_rollback_tip": "将保险箱中的留档版本还原到本地目录，覆盖或接管新版",
+      "search_placeholder": "搜索模组名 / 包名 / 工坊ID...",
+      "snapshot_active": "留档已启用",
+      "snapshot_active_tip": "对当前环境已启用的工坊模组执行增量留档，未变动的模组自动跳过",
+      "snapshot_all": "留档全部工坊",
+      "snapshot_all_tip": "对全部已安装的 Steam 工坊模组执行增量留档",
+      "snapshot_at": "留档于 {time}",
+      "status_delisted": "工坊已下架 · 可复活",
+      "status_modified": "工坊已变动 · 可回滚",
+      "status_protected": "已留档保护",
+      "status_restored": "已在本地复活",
+      "summary_delisted": "已下架可复活 {count} 个",
+      "summary_modified": "工坊已变动可回滚 {count} 个",
+      "summary_size": "占用 {size}",
+      "summary_target": "复活目录: {dir}",
+      "summary_total": "已留档 {count} 个",
+      "tag_active": "当前启用",
+      "title": "防下架本地保险箱"
+    },
     "package_transfer": {
       "apply_environment_data": "同时应用环境数据",
       "apply_environment_data_desc": "覆盖现有环境时，只会替换这个环境的实际使用数据，不会改名称、说明和绑定关系。新建环境时，会尽量保留原来的环境信息。",
@@ -3136,6 +3185,21 @@
       "overview_failed": "读取模组设置总览失败。请确认游戏用户数据目录可访问，并检查当前环境路径配置。",
       "sync_failed": "覆盖模组设置失败。请检查目标文件是否被游戏占用、路径权限是否允许写入。",
       "workshop_detail_failed": "获取工坊信息失败。请检查网络连接、Steam 服务状态或稍后重试。"
+    },
+    "mod_update_pause": {
+      "download_blocked": "当前已开启「暂停更新」保护。为避免破坏本地补丁，已阻止下载/更新 Mod；如需更新请先点击顶部「已暂停更新」恢复。",
+      "repair_blocked": "当前已开启「暂停更新」保护，已阻止补救覆写工坊 Mod；如需执行请先点击顶部「已暂停更新」恢复。",
+      "status_failed": "读取暂停更新状态失败，请检查 Steam 路径配置。",
+      "toggle_failed": "切换暂停更新失败，请检查 Steam 清单文件权限或稍后重试。"
+    },
+    "mod_vault": {
+      "already_running": "防下架留档任务正在后台执行中，请稍候完成。",
+      "delete_failed": "删除保险箱备份失败，请检查文件是否被占用。",
+      "empty_selection": "请至少选择一个保险箱备份进行恢复。",
+      "no_target_mods": "当前范围内没有找到可留档的 Steam 工坊 Mod。",
+      "overview_failed": "读取防下架保险箱失败，请检查备份目录权限。",
+      "restore_failed": "从防下架保险箱恢复 Mod 失败，请检查目标目录权限。",
+      "snapshot_failed": "启动防下架留档失败，请检查磁盘空间和目录权限。"
     },
     "mods": {
       "color_update_failed": "设置 Mod 颜色失败。已保留原状态，请稍后重试。",
@@ -4111,8 +4175,12 @@
         "cancel_task": "取消{displayName}",
         "check_steam_status": "检查 Steam 状态",
         "clear_remote_image_cache": "清理网络图片缓存",
+        "create_mod_vault_snapshot": "启动防下架留档",
         "create_user_locale": "创建语言包",
         "database_cleanup": "数据库深度清理",
+        "delete_mod_vault": "删除保险箱备份",
+        "get_mod_update_pause_status": "获取暂停更新状态",
+        "get_mod_vault_overview": "读取防下架保险箱",
         "get_remote_image_cache_stats": "获取网络图片缓存统计",
         "get_translation_providers": "获取翻译器列表",
         "get_ui_languages": "获取界面语言列表",
@@ -4124,11 +4192,13 @@
         "repair_database": "修复数据库",
         "reset_database": "重置数据库",
         "restart_application": "重启应用",
+        "restore_mod_vault": "从保险箱复活模组",
         "run_game": "运行",
         "startup_inventory_check": "启动库存检测",
         "sync_after_inventory_cleanup": "清理库存记录后同步模组数据",
         "sync_mod_core_data": "同步模组核心数据",
-        "sync_mod_data": "同步模组数据"
+        "sync_mod_data": "同步模组数据",
+        "toggle_mod_update_pause": "切换暂停 Mod 更新"
       },
       "ai_task": {
         "failed": "AI 任务执行失败。请检查模型配置、网络连接和 API Key。"
@@ -4789,6 +4859,15 @@
       "whitelist_added": "已加入白名单，之后扫描会跳过它",
       "whitelist_removed": "已移出白名单，之后扫描会再次提示它"
     },
+    "mod_update_pause": {
+      "toggle_failed": "切换暂停 Mod 更新失败，请检查 Steam 清单文件权限。"
+    },
+    "mod_vault": {
+      "delete_failed": "删除保险箱备份失败",
+      "overview_failed": "读取防下架保险箱失败",
+      "restore_failed": "从保险箱恢复模组失败",
+      "snapshot_failed": "启动防下架留档失败"
+    },
     "package_transfer": {
       "export_complete": "{title}完成",
       "mod_import_running": "已有模组包导入任务正在进行"
@@ -5092,6 +5171,12 @@
       "log_viewer": "日志页面",
       "mod_residue_cleanup": "查看和清理卸载残留",
       "mod_settings": "查看模组设置文件",
+      "mod_update_paused": "已暂停 Mod 更新{suffix}。点击恢复正常更新。",
+      "mod_update_paused_game_locked": "游戏本体清单已只读锁定",
+      "mod_update_paused_workshop_locked": "Steam 工坊清单已只读锁定",
+      "mod_vault": "防下架本地保险箱（已留档 {count} 个模组）：管理增量快照、一键复活下架模组或回滚问题版本。",
+      "mod_vault_delisted": "防下架保险箱：发现 {count} 个工坊模组已下架/丢失，点击可一键复活到本地防止坏档！",
+      "pause_mod_updates": "一键暂停 Mod 更新：将 Steam 工坊清单设为只读并暂停 RimCrow 更新检查，防止 Mod 更新破坏本地补丁引发红字。",
       "rules": "规则页面",
       "settings": "设置",
       "texture_opt": "贴图优化",
@@ -5617,6 +5702,8 @@
         "import_share_code": "导入分享码",
         "importing": "导入中"
       },
+      "mod_update_paused": "已暂停更新",
+      "pause_mod_updates": "暂停更新",
       "workspace_hub": "库存枢纽"
     },
     "hover": {
@@ -6272,6 +6359,8 @@
         "action_prechecks_desc": "开启后，保存、运行、自动排序前会检查未安装项和未启用项；关闭后将直接执行，不再弹出检查窗口。",
         "auto_scan_on_startup": "启动时自动扫描 Mod 目录",
         "auto_scan_on_startup_desc": "关闭后，需要手动点击扫描按钮才能更新 Mod 列表。",
+        "auto_snapshot_on_pause_updates": "暂停更新时自动留档已启用 Mod",
+        "auto_snapshot_on_pause_updates_desc": "开启后，点击顶部「暂停更新」时会自动在后台对当前启用的工坊 Mod 做一次增量快照存入防下架保险箱。",
         "auto_sort_logic": "自动排序逻辑",
         "auto_sort_logic_desc": "控制自动排序的整体策略、同档顺序和依赖贴靠效果。",
         "auto_sort_strategy": {
@@ -6311,8 +6400,16 @@
         "list_action_checks_desc": "控制列表保存、运行、显示提示和重置预设。",
         "mod_residue_scan": "扫描后检查残留",
         "mod_residue_scan_desc": "开启后，全量扫描结束会在后台检查卸载后留下的文件夹和设置文件；关闭后只在手动打开残留清理时检查。",
+        "mod_vault_restore_target": "保险箱复活/回滚目标目录",
+        "mod_vault_restore_target_desc": "选择从防下架保险箱一键复活或回滚模组时的还原位置。推荐游戏本地 Mods 目录，Steam 不会删除且游戏原生可识别。",
+        "mod_vault_target_local": "游戏本地 Mods 目录（推荐）",
+        "mod_vault_target_self": "管理器自管 Mods 目录",
         "multiplayer_compatibility_check": "检查 Multiplayer 联机兼容性",
         "multiplayer_compatibility_check_desc": "开启后，在库存中检测到 Multiplayer 时，会为 Mod 列表显示联机兼容等级和辅助修正提示。",
+        "pause_game_updates_with_mods": "暂停更新时同步锁定游戏本体",
+        "pause_game_updates_with_mods_desc": "开启后，当「暂停 Mod 更新」激活时，一并将游戏本体清单 appmanifest_294100.acf 设为只读，防止 RimWorld 自动升级。",
+        "pause_mod_updates": "暂停 Mod 更新（防红字保护）",
+        "pause_mod_updates_desc": "开启后将 Steam 工坊清单 appworkshop_294100.acf 设为只读并拦截 RimCrow 模组更新与下载，防止 Mod 更新导致本地补丁失效。",
         "persist_temp_mod_list": "保存临时列表",
         "persist_temp_mod_list_desc": "开启后，临时列表会按当前环境保存，下次进入该环境时自动恢复；关闭后，保存时会把临时列表里的 Mod 放回停用列表顶部。",
         "regular_mods_follow_dependencies": "普通模组贴紧依赖",

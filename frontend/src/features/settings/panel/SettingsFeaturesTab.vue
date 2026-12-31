@@ -15,6 +15,12 @@
                       <CommonSwitch class="col-span-1" :label="t('ui.settings.features.startup_inventory_first_seen_mod_changes', '仅提醒首次模组变动')" v-model="formData.startup_inventory_first_seen_mod_changes" :description="t('ui.settings.features.startup_inventory_first_seen_mod_changes_desc', '开启后，软件启动时只弹出本次新发现的模组变动；以前已经提醒过但还没处理的模组变动，不会反复弹出。关闭后，只要模组变动还存在，每次启动都会提醒。')" />
                       <CommonSwitch class="col-span-1" :label="t('ui.settings.features.strict_disabled_mode', '严格禁用模式')" v-model="formData.strict_disabled_mode" :description="t('ui.settings.features.strict_disabled_mode_desc', '开启后，扫描时会按管理器记录保持禁用状态；被外部恢复启用的 Mod 会自动重新禁用。手动解除禁用不受影响。')" />
                       <CommonSwitch class="col-span-1" :label="t('ui.settings.features.delete_missing_mods_data', '自动清理缺失的 Mod 数据')" v-model="formData.delete_missing_mods_data" :description="t('ui.settings.features.delete_missing_mods_data_desc', '关闭后，缺失的 Mod 数据将保留在数据库中，列表内可以重新订阅。')" />
+                      <CommonSwitch class="col-span-1" :label="t('ui.settings.features.pause_mod_updates', '暂停 Mod 更新（防红字保护）')" v-model="formData.pause_mod_updates" :description="t('ui.settings.features.pause_mod_updates_desc', '开启后将 Steam 工坊清单 appworkshop_294100.acf 设为只读并拦截 RimCrow 模组更新与下载，防止 Mod 更新导致本地补丁失效。')" />
+                      <CommonSwitch class="col-span-1" :label="t('ui.settings.features.pause_game_updates_with_mods', '暂停更新时同步锁定游戏本体')" v-model="formData.pause_game_updates_with_mods" :description="t('ui.settings.features.pause_game_updates_with_mods_desc', '开启后，当「暂停 Mod 更新」激活时，一并将游戏本体清单 appmanifest_294100.acf 设为只读，防止 RimWorld 自动升级。')" />
+                      <CommonSwitch class="col-span-1" :label="t('ui.settings.features.auto_snapshot_on_pause_updates', '暂停更新时自动留档已启用 Mod')" v-model="formData.auto_snapshot_on_pause_updates" :description="t('ui.settings.features.auto_snapshot_on_pause_updates_desc', '开启后，点击顶部「暂停更新」时会自动在后台对当前启用的工坊 Mod 做一次增量快照存入防下架保险箱。')" />
+                      <CommonSelect class="col-span-1" :label="t('ui.settings.features.mod_vault_restore_target', '保险箱复活/回滚目标目录')" v-model="formData.mod_vault_restore_target" showBottom
+                        :description="t('ui.settings.features.mod_vault_restore_target_desc', '选择从防下架保险箱一键复活或回滚模组时的还原位置。推荐游戏本地 Mods 目录，Steam 不会删除且游戏原生可识别。')"
+                        :options="modVaultRestoreTargetOptions" />
                       <CommonNumber class="col-span-1" :label="t('ui.settings.features.backup_retention_days', '自动备份保留天数')" :description="t('ui.settings.features.backup_retention_days_desc', '管理自动备份的最长保留时间，手动备份不受影响。')" v-model="formData.backup_retention_days" :step="1" :min="0" :max="365" />
                     </div>
                   </div>
@@ -115,6 +121,10 @@ const appStore = useAppStore()
 const autoSortStrategyOptions = computed(() => [
   { label: t('ui.settings.features.auto_sort_strategy.classic', '经典自动排序（旧版）'), value: 'classic_sort_logic' },
   { label: t('ui.settings.features.auto_sort_strategy.edge_enhanced', '两端强化排序（新版）'), value: 'edge_enhanced_sort_logic' },
+])
+const modVaultRestoreTargetOptions = computed(() => [
+  { label: t('ui.settings.features.mod_vault_target_local', '游戏本地 Mods 目录（推荐）'), value: 'local' },
+  { label: t('ui.settings.features.mod_vault_target_self', '管理器自管 Mods 目录'), value: 'self' },
 ])
 const modNameSortOptions = computed(() => [
   { label: t('ui.mod.option.by_alias', '按别名'), value: 'alias_name' },

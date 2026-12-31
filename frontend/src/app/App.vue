@@ -258,6 +258,9 @@
     <!-- 卸载残留清理弹窗 -->
     <ModResidueCleanupModal v-if="appStore.uiState.showModResidueCleanup" />
 
+    <!-- 防下架本地保险箱弹窗 -->
+    <ModVaultModal v-if="appStore.uiState.showModVaultModal" />
+
     <!-- 环境管理抽屉 -->
     <ProfileDrawer v-if="shouldMountProfileDrawer" />
 
@@ -376,6 +379,7 @@ const UpdateModal = defineAsyncComponent(() => import('../features/dialogs/Updat
 const TextureOptModal = defineAsyncComponent(() => import('../features/texture-opt/TextureOptModal.vue'))
 const ModSettingsManagerModal = defineAsyncComponent(() => import('../features/mod/ModSettingsManagerModal.vue'))
 const ModResidueCleanupModal = defineAsyncComponent(() => import('../features/mod-residue/ModResidueCleanupModal.vue'))
+const ModVaultModal = defineAsyncComponent(() => import('../features/mod-vault/ModVaultModal.vue'))
 const SupplementSelectionDialog = defineAsyncComponent(() => import('../features/supplement/SupplementSelectionDialog.vue'))
 const MissingInstallDialog = defineAsyncComponent(() => import('../features/supplement/MissingInstallDialog.vue'))
 const PackageTransferDialog = defineAsyncComponent(() => import('../features/package-transfer/PackageTransferDialog.vue'))
