@@ -138,6 +138,7 @@ from backend.managers.mgr_game_logs import GameLogManager, LogCondenser
 from backend.managers.mgr_sorter import OrderSorter
 from backend.managers.mgr_download import DownloadManager, TaskStatus
 from backend.managers.mgr_steam import SteamManager
+from backend.managers.mgr_mod_vault import ModVaultManager
 from backend.managers.mgr_sub_browser import SubBrowserManager
 from backend.managers.mgr_workshop_db import WorkshopDBManager
 # from backend.managers.mgr_workshop_db_old import WorkshopDBManager
@@ -669,6 +670,12 @@ class API:
         self.github_mgr.migrate_subscription_records()
         self.file_mgr = file_mgr
         self.steam_mgr = SteamManager()
+        self.mod_vault_mgr = ModVaultManager()
+        if getattr(settings.config, "pause_mod_updates", False):
+            try:
+                self.steam_mgr.sync_mod_update_pause_locks()
+            except Exception as exc:
+                logger.warning("启动时同步 Mod 更新暂停锁失败: %s", exc)
         _log_startup_perf("API 初始化", "core_managers_ready", init_start_at)
         self.ai_mgr = cast("AIManager", _LazyAIManager())
         self.translation_mgr = TranslationManager(self.ai_mgr)
@@ -2597,6 +2604,11 @@ class API:
             )
             self._refresh_runtime_after_settings_change(changed_global_keys, env_changed=env_changed, profile_id=pid,
                                                         allow_system_hosts_elevation=allow_hosts_elevation)
+            if {"pause_mod_updates", "pause_game_updates_with_mods"} & changed_global_keys:
+                try:
+                    self.steam_mgr.sync_mod_update_pause_locks()
+                except Exception as lock_exc:
+                    logger.warning("同步 Mod 更新暂停锁失败: %s", lock_exc)
             logger.debug("[SettingsSave] stage=runtime_applied elapsed_ms=%.2f network_changed=%s",
                          (time.perf_counter() - started_at) * 1000, "network" in changed_global_keys)
             if normalization_warnings:
@@ -6085,11 +6097,217 @@ class API:
             )
 
     @log_api_call
+    def get_mod_update_pause_status(self):
+        """获取当前暂停 Mod 更新状态（含 Steam 工坊/本体清单只读锁状态）。"""
+        try:
+            status = self.steam_mgr.get_mod_update_pause_status()
+            return ApiResponse.success(status)
+        except Exception as e:
+            return ApiResponse.error(
+                "读取暂停更新状态失败",
+                code="MOD_UPDATE_PAUSE.STATUS_FAILED",
+                detail=e,
+                user_message=tr("errors.mod_update_pause.status_failed", "读取暂停更新状态失败，请检查 Steam 路径配置。"),
+            )
+
+    def _get_active_canonical_package_ids(self) -> set[str]:
+        """读取当前环境已启用的规范 package_id 集合。"""
+        if not self.load_order_mgr:
+            return set()
+        raw_active = (self.load_order_mgr.read_active_mods() or {}).get("active_mods", []) or []
+        result: set[str] = set()
+        for token in raw_active:
+            pid = parse_package_token(token).canonical_package_id or normalize_package_id(token)
+            if pid:
+                result.add(pid)
+        return result
+
+    def _collect_workshop_mods_for_vault(self, scope: str = "active") -> list[dict[str, Any]]:
+        """搜集用于防下架保险箱留档的工坊 Mod 列表。"""
+        installed_mods = ModDAO.get_profile_mods(self.active_context) if self.active_context else []
+        active_pids = self._get_active_canonical_package_ids() if scope == "active" else None
+        candidates: list[dict[str, Any]] = []
+        seen_wids: set[str] = set()
+        for mod in installed_mods or []:
+            if str(mod.get("source") or "").lower() != "workshop":
+                continue
+            if str(mod.get("state") or "present").lower() != "present":
+                continue
+            wid = str(mod.get("workshop_id") or "").strip()
+            mpath = str(mod.get("path") or "").strip()
+            pid = normalize_package_id(mod.get("package_id"))
+            if not wid or wid in seen_wids or not mpath or not os.path.isdir(mpath):
+                continue
+            if active_pids is not None and pid not in active_pids:
+                continue
+            seen_wids.add(wid)
+            candidates.append({
+                "workshop_id": wid,
+                "package_id": pid,
+                "name": str(mod.get("alias_name") or mod.get("name") or wid).strip(),
+                "author": str(mod.get("author") or "").strip(),
+                "path": mpath,
+            })
+        return candidates
+
+    def _resolve_mod_vault_restore_dir(self) -> Path:
+        """解析防下架保险箱复活/回滚的目标安全目录。"""
+        target_mode = str(getattr(settings.config, "mod_vault_restore_target", "local") or "local").strip().lower()
+        if target_mode == "self":
+            return Path(settings.config.self_mods_path)
+        if self.active_context and getattr(self.active_context, "local_mods_path", ""):
+            return Path(self.active_context.local_mods_path)
+        return Path(settings.config.self_mods_path)
+
+    @log_api_call
+    def set_mod_updates_paused(self, paused: bool, lock_game_manifest: bool | None = None):
+        """一键暂停或恢复 Mod 更新：锁定/解锁 Steam 工坊 ACF 只读并拦截 RimCrow 自动更新。"""
+        try:
+            status = self.steam_mgr.set_mod_updates_paused(bool(paused), lock_game_manifest=lock_game_manifest)
+            snapshot_task_id = None
+            if status["paused"] and getattr(settings.config, "auto_snapshot_on_pause_updates", True):
+                try:
+                    vault_mods = self._collect_workshop_mods_for_vault(scope="active")
+                    if vault_mods:
+                        snapshot_task_id = self.mod_vault_mgr.create_snapshot_async(vault_mods, scope="active")
+                except Exception as snap_exc:
+                    logger.warning("暂停更新时自动触发防下架留档失败: %s", snap_exc)
+            if status["paused"]:
+                msg = tr(
+                    "api.mod_update_pause.paused",
+                    "已暂停 Mod 更新：Steam 创意工坊清单已锁定只读，且已暂停 RimCrow Mod 更新检查与下载",
+                )
+            else:
+                msg = tr(
+                    "api.mod_update_pause.resumed",
+                    "已恢复 Mod 更新：Steam 清单已解除只读限制，可正常更新 Mod",
+                )
+            return ApiResponse.success({
+                **status,
+                "snapshot_task_id": snapshot_task_id,
+                "settings": self._settings_payload(),
+            }, message=msg)
+        except Exception as e:
+            return ApiResponse.error(
+                "切换暂停更新状态失败",
+                code="MOD_UPDATE_PAUSE.TOGGLE_FAILED",
+                detail=e,
+                context={"paused": paused, "lock_game_manifest": lock_game_manifest},
+                user_message=tr("errors.mod_update_pause.toggle_failed", "切换暂停更新失败，请检查 Steam 清单文件权限或稍后重试。"),
+            )
+
+    @log_api_call
+    def mod_vault_get_overview(self):
+        """获取防下架保险箱总览及每个留档 Mod 的状态（含已下架可复活、已变动可回滚）。"""
+        try:
+            installed_mods = ModDAO.get_profile_mods(self.active_context) if self.active_context else []
+            active_pids = self._get_active_canonical_package_ids()
+            overview = self.mod_vault_mgr.get_overview(installed_mods, active_pids=active_pids)
+            overview["summary"]["restore_target_dir"] = str(self._resolve_mod_vault_restore_dir())
+            return ApiResponse.success(overview)
+        except Exception as e:
+            return ApiResponse.error(
+                "读取防下架保险箱失败",
+                code="MOD_VAULT.OVERVIEW_FAILED",
+                detail=e,
+                user_message=tr("errors.mod_vault.overview_failed", "读取防下架保险箱失败，请检查备份目录权限。"),
+            )
+
+    @log_api_call
+    def mod_vault_create_snapshot(self, scope: str = "active"):
+        """手动触发增量快照留档（scope: active=当前已启用工坊Mod / all=全部已安装工坊Mod）。"""
+        try:
+            normalized_scope = "all" if str(scope or "").strip().lower() == "all" else "active"
+            vault_mods = self._collect_workshop_mods_for_vault(scope=normalized_scope)
+            if not vault_mods:
+                return ApiResponse.warning(
+                    "没有可留档的工坊 Mod",
+                    code="MOD_VAULT.NO_TARGET_MODS",
+                    user_message=tr("errors.mod_vault.no_target_mods", "当前范围内没有找到可留档的 Steam 工坊 Mod。"),
+                )
+            task_id = self.mod_vault_mgr.create_snapshot_async(vault_mods, scope=normalized_scope)
+            if not task_id:
+                return ApiResponse.warning(
+                    "已有留档任务正在运行",
+                    code="MOD_VAULT.ALREADY_RUNNING",
+                    user_message=tr("errors.mod_vault.already_running", "防下架留档任务正在后台执行中，请稍候完成。"),
+                )
+            return ApiResponse.success(
+                {"task_id": task_id, "count": len(vault_mods), "scope": normalized_scope},
+                message=tr("api.mod_vault.snapshot_started", "已开始后台增量留档，共 {count} 个工坊 Mod", count=len(vault_mods)),
+            )
+        except Exception as e:
+            return ApiResponse.error(
+                "启动防下架留档失败",
+                code="MOD_VAULT.SNAPSHOT_FAILED",
+                detail=e,
+                user_message=tr("errors.mod_vault.snapshot_failed", "启动防下架留档失败，请检查磁盘空间和目录权限。"),
+            )
+
+    @log_api_call
+    def mod_vault_restore(self, workshop_ids: list):
+        """从保险箱一键复活下架 Mod 或回滚指定 Mod 到安全本地目录，并触发重扫。"""
+        try:
+            if not workshop_ids:
+                return ApiResponse.warning(
+                    "未选择要恢复的 Mod",
+                    code="MOD_VAULT.EMPTY_SELECTION",
+                    user_message=tr("errors.mod_vault.empty_selection", "请至少选择一个保险箱备份进行恢复。"),
+                )
+            target_dir = self._resolve_mod_vault_restore_dir()
+            result = self.mod_vault_mgr.restore_mods(list(workshop_ids), target_dir)
+            if result.get("restored_count", 0) > 0:
+                try:
+                    self.scan_mods(specific_paths=[str(target_dir)])
+                except Exception as scan_exc:
+                    logger.warning("保险箱复活后触发扫描失败: %s", scan_exc)
+            msg = tr(
+                "api.mod_vault.restored",
+                "已复活/还原 {count} 个 Mod 到本地目录：{target}",
+                count=result.get("restored_count", 0),
+                target=str(target_dir),
+            )
+            return ApiResponse.success(result, message=msg)
+        except Exception as e:
+            return ApiResponse.error(
+                "从保险箱恢复 Mod 失败",
+                code="MOD_VAULT.RESTORE_FAILED",
+                detail=e,
+                user_message=tr("errors.mod_vault.restore_failed", "从防下架保险箱恢复 Mod 失败，请检查目标目录权限。"),
+            )
+
+    @log_api_call
+    def mod_vault_delete(self, workshop_ids: list):
+        """删除保险箱中指定的 Mod 备份以释放空间。"""
+        try:
+            result = self.mod_vault_mgr.delete_items(list(workshop_ids or []))
+            return ApiResponse.success(
+                result,
+                message=tr("api.mod_vault.deleted", "已从保险箱移除 {count} 个备份", count=result.get("deleted_count", 0)),
+            )
+        except Exception as e:
+            return ApiResponse.error(
+                "删除保险箱备份失败",
+                code="MOD_VAULT.DELETE_FAILED",
+                detail=e,
+                user_message=tr("errors.mod_vault.delete_failed", "删除保险箱备份失败，请检查文件是否被占用。"),
+            )
+
+    @log_api_call
     def steamcmd_download(self, workshop_ids: list):
         """
         使用 SteamCMD 下载/更新 Mod
         """
         try:
+            if getattr(settings.config, "pause_mod_updates", False):
+                return ApiResponse.warning(
+                    "当前已暂停 Mod 更新",
+                    code="MOD_UPDATES_PAUSED",
+                    user_message=tr(
+                        "errors.mod_update_pause.download_blocked",
+                        "当前已开启「暂停更新」保护。为避免破坏本地补丁，已阻止下载/更新 Mod；如需更新请先点击顶部「已暂停更新」恢复。",
+                    ),
+                )
             if not self.steam_mgr.steamcmd_ready:
                 return ApiResponse.error(
                     "SteamCMD 未就绪",
@@ -6115,6 +6333,15 @@ class API:
         通过 SteamCMD 补救 Steam 工坊库：下载、覆盖文件、同步 ACF 记录。
         """
         try:
+            if getattr(settings.config, "pause_mod_updates", False):
+                return ApiResponse.warning(
+                    "当前已暂停 Mod 更新",
+                    code="MOD_UPDATES_PAUSED",
+                    user_message=tr(
+                        "errors.mod_update_pause.repair_blocked",
+                        "当前已开启「暂停更新」保护，已阻止补救覆写工坊 Mod；如需执行请先点击顶部「已暂停更新」恢复。",
+                    ),
+                )
             if not self.steam_mgr.steamcmd_ready:
                 return ApiResponse.error(
                     "SteamCMD 未就绪",
@@ -7148,6 +7375,9 @@ class API:
         - workshop 域：优先使用 Steamworks 试验适配层读取 Steam 客户端本机状态；
         - self 域：继续使用 Steam Web API 在线时间与本地安装时间做比对。
         """
+        if getattr(settings.config, "pause_mod_updates", False):
+            logger.info("生命周期更新检查已跳过：当前已开启暂停 Mod 更新保护。")
+            return ApiResponse.success({"updates": [], "paused": True})
         perf_start_at = time.perf_counter()
         workshop_local_data = self.steam_mgr.workshop_merged_data()
         manager_local_data = self.steam_mgr.steamcmd_merged_data()

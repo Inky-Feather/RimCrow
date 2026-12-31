@@ -67,6 +67,7 @@ export const useAppStore = defineStore('app', () => {
     showTextureOptModal: false,  // 是否显示贴图优化弹窗
     showModSettingsManager: false, // 是否显示模组配置弹窗
     showModResidueCleanup: false, // 是否显示卸载残留清理弹窗
+    showModVaultModal: false,     // 是否显示防下架本地保险箱弹窗
     showFileSearchWorkbench: false, // 是否显示文件内容搜索工作台
     showPackageTransferDialog: false, // 是否显示模组包/数据包传输弹窗
     showRecommendationExportDialog: false, // 是否显示推荐导出弹窗
@@ -103,6 +104,36 @@ export const useAppStore = defineStore('app', () => {
     isChecking: false,
     lastCheckedAt: 0,
     checkError: '',
+  })
+  // 暂停 Mod 更新保护状态
+  const modUpdatePauseState = reactive({
+    paused: false,
+    config_paused: false,
+    lock_game_manifest: false,
+    workshop_acf_exists: false,
+    workshop_acf_readonly: false,
+    game_manifest_exists: false,
+    game_manifest_readonly: false,
+    isToggling: false,
+  })
+  // 防下架本地保险箱状态
+  const modVaultState = reactive({
+    summary: {
+      item_count: 0,
+      delisted_count: 0,
+      modified_count: 0,
+      restored_local_count: 0,
+      protected_count: 0,
+      total_bytes: 0,
+      last_snapshot_at: 0,
+      vault_dir: '',
+      restore_target_dir: '',
+      is_snapshotting: false,
+    },
+    items: [],
+    isLoading: false,
+    isRestoring: false,
+    isDeleting: false,
   })
   const remoteImageCache = reactive({
     file_count: 0,
@@ -429,6 +460,10 @@ export const useAppStore = defineStore('app', () => {
     enable_auto_steamcmd_mod_update_check: true,
     steamcmd_mod_update_check_interval_days: 1,
     last_steamcmd_mod_update_check_time: 0,
+    pause_mod_updates: false,
+    pause_game_updates_with_mods: false,
+    auto_snapshot_on_pause_updates: true,
+    mod_vault_restore_target: 'local',
 
   })
   const userThemes = ref([])
@@ -1938,9 +1973,146 @@ export const useAppStore = defineStore('app', () => {
     return res.data
   }
 
+  const syncModUpdatePauseState = (payload = null) => {
+    if (!payload || typeof payload !== 'object') return
+    modUpdatePauseState.paused = !!payload.paused
+    modUpdatePauseState.config_paused = !!payload.config_paused
+    modUpdatePauseState.lock_game_manifest = !!payload.lock_game_manifest
+    modUpdatePauseState.workshop_acf_exists = !!payload.workshop_acf_exists
+    modUpdatePauseState.workshop_acf_readonly = !!payload.workshop_acf_readonly
+    modUpdatePauseState.game_manifest_exists = !!payload.game_manifest_exists
+    modUpdatePauseState.game_manifest_readonly = !!payload.game_manifest_readonly
+  }
+
+  const refreshModUpdatePauseStatus = async ({ silent = true } = {}) => {
+    if (!window.pywebview?.api?.get_mod_update_pause_status) return modUpdatePauseState
+    try {
+      const res = await window.pywebview.api.get_mod_update_pause_status()
+      if (checkResult(res, t('messages.app.action.get_mod_update_pause_status', '获取暂停更新状态'), false, { silent })) {
+        syncModUpdatePauseState(res.data)
+      }
+    } catch (e) {
+      if (!silent) console.error('获取暂停更新状态异常:', e)
+    }
+    return modUpdatePauseState
+  }
+
+  const toggleModUpdatesPaused = async (targetPaused = null) => {
+    if (!window.pywebview?.api?.set_mod_updates_paused || modUpdatePauseState.isToggling) return false
+    const nextPaused = targetPaused === null ? !modUpdatePauseState.paused : !!targetPaused
+    modUpdatePauseState.isToggling = true
+    try {
+      const res = await window.pywebview.api.set_mod_updates_paused(nextPaused)
+      if (checkResult(res, t('messages.app.action.toggle_mod_update_pause', '切换暂停 Mod 更新'), true)) {
+        syncModUpdatePauseState(res.data)
+        if (res.data?.settings) {
+          Object.assign(settings.value, res.data.settings)
+        } else {
+          settings.value.pause_mod_updates = !!res.data?.paused
+        }
+        return true
+      }
+      return false
+    } catch (e) {
+      console.error('切换暂停 Mod 更新异常:', e)
+      showUserErrorToast(e, t('toast.mod_update_pause.toggle_failed', '切换暂停 Mod 更新失败，请检查 Steam 清单文件权限。'))
+      return false
+    } finally {
+      modUpdatePauseState.isToggling = false
+    }
+  }
+
+  const refreshModVaultOverview = async ({ silent = true } = {}) => {
+    if (!window.pywebview?.api?.mod_vault_get_overview) return modVaultState
+    modVaultState.isLoading = true
+    try {
+      const res = await window.pywebview.api.mod_vault_get_overview()
+      if (checkResult(res, t('messages.app.action.get_mod_vault_overview', '读取防下架保险箱'), false, { silent })) {
+        if (res.data?.summary) Object.assign(modVaultState.summary, res.data.summary)
+        modVaultState.items = Array.isArray(res.data?.items) ? res.data.items : []
+      }
+    } catch (e) {
+      if (!silent) showUserErrorToast(e, t('toast.mod_vault.overview_failed', '读取防下架保险箱失败'))
+    } finally {
+      modVaultState.isLoading = false
+    }
+    return modVaultState
+  }
+
+  const openModVaultModal = async () => {
+    uiState.showModVaultModal = true
+    await refreshModVaultOverview({ silent: true })
+  }
+
+  const createModVaultSnapshot = async (scope = 'active') => {
+    if (!window.pywebview?.api?.mod_vault_create_snapshot) return false
+    try {
+      const res = await window.pywebview.api.mod_vault_create_snapshot(scope)
+      if (checkResult(res, t('messages.app.action.create_mod_vault_snapshot', '启动防下架留档'), true)) {
+        modVaultState.summary.is_snapshotting = true
+        setTimeout(() => { void refreshModVaultOverview({ silent: true }) }, 2500)
+        return true
+      }
+      return false
+    } catch (e) {
+      showUserErrorToast(e, t('toast.mod_vault.snapshot_failed', '启动防下架留档失败'))
+      return false
+    }
+  }
+
+  const restoreModVaultItems = async (workshopIds = []) => {
+    if (!window.pywebview?.api?.mod_vault_restore || modVaultState.isRestoring) return false
+    modVaultState.isRestoring = true
+    try {
+      const res = await window.pywebview.api.mod_vault_restore(workshopIds)
+      if (checkResult(res, t('messages.app.action.restore_mod_vault', '从保险箱复活模组'), true)) {
+        await refreshModVaultOverview({ silent: true })
+        if (refreshModCoreData) {
+          void refreshModCoreData(t('check.mod_vault.refresh_after_restore', '复活模组后刷新列表'), { preserveListState: true })
+        }
+        return true
+      }
+      return false
+    } catch (e) {
+      showUserErrorToast(e, t('toast.mod_vault.restore_failed', '从保险箱恢复模组失败'))
+      return false
+    } finally {
+      modVaultState.isRestoring = false
+    }
+  }
+
+  const deleteModVaultItems = async (workshopIds = []) => {
+    if (!window.pywebview?.api?.mod_vault_delete || modVaultState.isDeleting) return false
+    modVaultState.isDeleting = true
+    try {
+      const res = await window.pywebview.api.mod_vault_delete(workshopIds)
+      if (checkResult(res, t('messages.app.action.delete_mod_vault', '删除保险箱备份'), true)) {
+        await refreshModVaultOverview({ silent: true })
+        return true
+      }
+      return false
+    } catch (e) {
+      showUserErrorToast(e, t('toast.mod_vault.delete_failed', '删除保险箱备份失败'))
+      return false
+    } finally {
+      modVaultState.isDeleting = false
+    }
+  }
+
+  watch(
+    () => [settingsReady.value, settings.value.pause_mod_updates, settings.value.pause_game_updates_with_mods],
+    ([ready]) => {
+      if (ready) {
+        void refreshModUpdatePauseStatus({ silent: true })
+        void refreshModVaultOverview({ silent: true })
+      }
+    },
+    { immediate: true }
+  )
+
   return {
     // 基础状态
-    appVersion, buildMode, uiState, settings, settingsReady, isLoading, isDownloading, isScanRunning, updateState, translationModeEnabled,
+    appVersion, buildMode, uiState, settings, settingsReady, isLoading, isDownloading, isScanRunning, updateState, modUpdatePauseState, modVaultState, translationModeEnabled,
     themes, currentTheme, userThemes, themeEditor, packageTransferDialog, recommendationExportDialog,
     // 布局与运行态
     remoteImageCache, translationProviders, isTranslationProvidersLoaded, translationLanguageOptions, isTranslationLanguageOptionsLoaded, uiLanguageOptions, isUiLanguageOptionsLoaded, DEFAULT_DETAILS_LAYOUT, DETAILS_LAYOUT_MAPS, DEFAULT_MAIN_LAYOUT, MAIN_LAYOUT_MAPS, SIDEBAR_TABS, activeSidebarTab, isGameRunning, isSuspended, runtimeSession, upgradeContext,
@@ -1958,6 +2130,8 @@ export const useAppStore = defineStore('app', () => {
     // 设置、任务与应用维护
     saveSetting, applySettings, revealSecret, clearSecret, refreshUserThemes, saveUserTheme, deleteUserTheme, openSettingsPanel, closeSettingsPanel, resetDatabase, repairDatabase, restartApplication, showChangelog, setSidebarTab, cancelTextureTask, cancelTaskByProgress, supportsTaskCancellation, canCancelTask, isTaskCancelPending,
     checkSteamTools, checkToolMaintenance, checkExternalDataUpdates, checkManagedModUpdates, checkSteamcmdModUpdates, runScheduledMaintenanceChecks, checkUpdate, showAvailableUpdate, updateExternalDB,
+    refreshModUpdatePauseStatus, toggleModUpdatesPaused,
+    refreshModVaultOverview, openModVaultModal, createModVaultSnapshot, restoreModVaultItems, deleteModVaultItems,
     // 包传输
     openPackageTransferDialog, openCustomModExportDialog, updatePackageTransferDialogPreset, closePackageTransferDialog,
     getDataBundleSchema, inspectDataBundle, exportDataBundle, importDataBundle,

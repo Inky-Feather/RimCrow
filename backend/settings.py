@@ -61,6 +61,7 @@ MODS_DIR = HOME_DIR / "mods"                # 模组目录
 TOOL_MODS_DIR = HOME_DIR / "toolmods"    # 工具模组目录
 CACHE_DIR = HOME_DIR / "cache"                # 缓存目录
 BACKUP_DIR = HOME_DIR / "backups"                # 备份目录
+MOD_VAULT_DIR = BACKUP_DIR / "mod_vault"         # 防下架与防坏档本地 Mod 保险箱目录
 # 定义缓存目录
 GALLERY_CACHE_DIR = CACHE_DIR / "gallery"       # 定义画廊缓存目录
 THUMBNAIL_CACHE_DIR = CACHE_DIR / "thumbnails"  # 定义缩略图缓存目录
@@ -464,6 +465,10 @@ class AppConfig:
     enable_auto_steamcmd_mod_update_check: bool = True
     steamcmd_mod_update_check_interval_days: int = 1
     last_steamcmd_mod_update_check_time: float = 0
+    pause_mod_updates: bool = False                 # 是否暂停 Mod 更新（锁定 Steam 工坊 ACF 只读并拦截 RimCrow 更新）
+    pause_game_updates_with_mods: bool = False      # 暂停 Mod 更新时同步锁定游戏本体 appmanifest 只读
+    auto_snapshot_on_pause_updates: bool = True     # 开启暂停更新时自动增量留档当前启用工坊 Mod
+    mod_vault_restore_target: str = "local"         # 保险箱复活/回滚目标目录: local (游戏本地Mods) / self (管理器Mods)
     
     last_run_time: float = 0               # 上次运行时间（用于判断Mod是否存在变动）
     run_count: int = 0                     # 运行次数（用于判断是否需要重新扫描）
